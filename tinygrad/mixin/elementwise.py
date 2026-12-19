@@ -54,12 +54,6 @@ class ElementwiseMixin(CreationMixin):
   def uand(self, *uops) -> Self:
     return functools.reduce(operator.and_, argfix(*uops), self)
 
-  def detach(self) -> Self:
-    """
-    Returns a new tensor with the same data as this tensor, but detached from the autograd graph.
-    """
-    return self.alu(Ops.DETACH)
-
   def logical_not(self) -> Self:
     """
     Computes the logical NOT of the tensor element-wise.
@@ -78,12 +72,6 @@ class ElementwiseMixin(CreationMixin):
     if self.dtype in dtypes.weaks or uop.op is Ops.STAGE or self.device is None or uop.has_buffer_identity():
       return self
     return self._wrap_uop(uop.stage(arg=StageOpts(self.device)))
-
-  def contiguous_backward(self) -> Self:
-    """
-    Inserts a contiguous operation in the backward pass.
-    """
-    return self.alu(Ops.CONTIGUOUS_BACKWARD)
 
   def neg(self) -> Self:
     """
@@ -704,7 +692,6 @@ class ElementwiseMixin(CreationMixin):
     print(Tensor([-3., -2., -1., 0., 1., 2., 3.]).relu().numpy())
     ```
     """
-    # NOTE: if you write this as self.maximum(0) the gradient is wrong, passing through half when self is 0
     return (self > 0).where(self, 0)
 
   def sigmoid(self) -> Self:

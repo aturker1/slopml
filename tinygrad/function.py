@@ -45,20 +45,12 @@ F = TypeVar("F", bound=Callable)
 
 
 @overload
-def function(
-  fxn: F, *, precompile: bool = False, precompile_backward: bool = False, allow_implicit: bool = False, grad_fxn: Callable | None = None
-) -> F: ...
+def function(fxn: F, *, precompile: bool = False, allow_implicit: bool = False) -> F: ...
 @overload
-def function(
-  fxn: None = None, *, precompile: bool = False, precompile_backward: bool = False, allow_implicit: bool = False, grad_fxn: Callable | None = None
-) -> Callable[[F], F]: ...
-def function(
-  fxn=None, *, precompile: bool = False, precompile_backward: bool = False, allow_implicit: bool = False, grad_fxn: Callable | None = None
-):
+def function(fxn: None = None, *, precompile: bool = False, allow_implicit: bool = False) -> Callable[[F], F]: ...
+def function(fxn=None, *, precompile: bool = False, allow_implicit: bool = False):
   if fxn is None:
-    return functools.partial(
-      function, precompile=precompile, precompile_backward=precompile_backward, allow_implicit=allow_implicit, grad_fxn=grad_fxn
-    )
+    return functools.partial(function, precompile=precompile, allow_implicit=allow_implicit)
 
   name = getattr(fxn, "__qualname__", None) or type(fxn).__qualname__
 
@@ -94,9 +86,7 @@ def function(
         buf_strs = "\n  ".join(f"{i}: dtype={b.dtype}, size={b.max_numel()}, device={b.device}" for i, b in enumerate(implicit_buffers))
         raise RuntimeError(f"function {name} has {len(implicit_buffers)} implicit buffer(s), but allow_implicit=False\n  {buf_strs}")
 
-    outs = UOp.call_with_outputs(
-      uret.src if isinstance(ret, tuple) else (uret,), *call_uops, grad_fxn=grad_fxn, precompile=precompile, precompile_backward=precompile_backward
-    )
+    outs = UOp.call_with_outputs(uret.src if isinstance(ret, tuple) else (uret,), *call_uops, precompile=precompile)
 
     if DEBUG >= 2:
       print(f"function {uret.key.hex()[:8]} in {(time.perf_counter() - st) * 1000:8.2f} ms: {name}")

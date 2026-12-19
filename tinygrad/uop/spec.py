@@ -313,8 +313,6 @@ spec_full = (
     (UPat(Ops.AFTER, src=(UPat(),), allow_any_len=True), lambda: True),
     # all loads/stores
     (UPat((Ops.LOAD, Ops.STORE)), lambda: True),
-    # gradient markers exist only before export, pm_export removes them
-    (UPat((Ops.DETACH, Ops.CONTIGUOUS_BACKWARD), src=(UPat(),), arg=None), lambda: True),
   ])
   + spec_tensor
   + spec_program

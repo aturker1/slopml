@@ -9,7 +9,7 @@
 
 srcs are %ids or literals: a CONST (1, 2.5, -inf, true, invalid) or an all-CONST STACK ([1 2]) has no line. args are key=value after the srcs.
 a value is a literal, a bare word, a 'string', a [list], a %id, or a `python object`. parse_uir(render_uir(x)) is x, since UOps are
-hash-consed, when every python object's repr evaluates back to it. runtime objects aren't rendered: a BUFFER's Buffer and a CALL's grad_fxn.
+hash-consed, when every python object's repr evaluates back to it. runtime objects aren't rendered: a BUFFER's Buffer.
 parse_uir also reads studentgrad's hand-written UIR: %names, nested (op ...), [stacks] of expressions and {scoped blocks}.
 """
 
@@ -77,7 +77,7 @@ _arg_key = {
   Ops.UNSHARD: "axes",
   Ops.MSELECT: "index",
 }
-_skip_fields = {"buffer", "grad_fxn"}  # runtime objects
+_skip_fields = {"buffer"}  # runtime objects
 
 _struct_args: dict[Ops, type] = {
   Ops.PARAM: ParamArg,

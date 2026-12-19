@@ -1,7 +1,7 @@
 import math
 from typing import Self, cast
 from tinygrad.dtype import DType, DTypeLike, dtypes, least_upper_dtype, to_dtype, bitcast
-from tinygrad.helpers import all_int, argfix, ceildiv, prod, TRAINING, canonicalize_device
+from tinygrad.helpers import all_int, argfix, ceildiv, prod, canonicalize_device
 from tinygrad.mixin.op import OpMixin
 
 
@@ -291,31 +291,8 @@ class RandMixin(OpMixin):
       indices = (weight.rand_like(dtype=dtypes.float32).log2() / weight).topk(num_samples, dim=1)[1]
     return (indices.squeeze(0) if self.ndim == 1 else indices).cast(dtypes.int32)
 
-  def dropout(self, p=0.5) -> Self:
-    """
-    Applies dropout to `self`.
-
-    NOTE: dropout is only applied when `TRAINING` is set (e.g. inside `Context(TRAINING=1)`).
-
-    - Paper: https://jmlr.org/papers/v15/srivastava14a.html
-
-    ```python exec="true" source="above" session="tensor" result="python"
-    Tensor.manual_seed(42)
-    t = Tensor.randn(2, 2)
-    with Context(TRAINING=1):
-      print(t.dropout().numpy())
-    ```
-    """
-    if not 0 <= p <= 1:
-      raise ValueError(f"{p=} is out of range [0, 1]")
-    if not TRAINING or p == 0:
-      return self
-    if p == 1:
-      return self * 0
-    return (self.rand_like(dtype=dtypes.default_float, contiguous=False) >= p).clone().where(self, 0) / (1.0 - p)
-
   def scaled_dot_product_attention(
-    self, key: Self, value: Self, attn_mask: Self | None = None, dropout_p: float = 0.0, is_causal: bool = False, enable_gqa: bool = False
+    self, key: Self, value: Self, attn_mask: Self | None = None, is_causal: bool = False, enable_gqa: bool = False
   ) -> Self:
     """
     Computes scaled dot-product attention.
@@ -346,4 +323,4 @@ class RandMixin(OpMixin):
       if attn_mask.dtype == dtypes.bool:
         attn_mask = attn_mask.where(0, -float("inf"))
       qk = qk + attn_mask
-    return qk.cast(self.dtype).softmax(-1).dropout(dropout_p) @ value
+    return qk.cast(self.dtype).softmax(-1) @ value

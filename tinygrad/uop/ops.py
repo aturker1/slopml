@@ -532,19 +532,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
         return wmma_b + (self.src[2].shape[-1],)
 
       # passthrough ops
-      case (
-        Ops.MSTACK
-        | Ops.MSELECT
-        | Ops.DETACH
-        | Ops.CONTIGUOUS_BACKWARD
-        | Ops.AFTER
-        | Ops.LOAD
-        | Ops.COPY
-        | Ops.ALLREDUCE
-        | Ops.STORE
-        | Ops.END
-        | Ops.CALL
-      ):
+      case Ops.MSTACK | Ops.MSELECT | Ops.AFTER | Ops.LOAD | Ops.COPY | Ops.ALLREDUCE | Ops.STORE | Ops.END | Ops.CALL:
         return self.src[0]._shape
 
       case Ops.NATIVE:
@@ -1054,8 +1042,6 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   def base(self) -> UOp:
     if self.op in GroupOp.Movement:
       return self.src[0].base
-    if self.op is Ops.DETACH:
-      return self.src[0].base  # DETACH can't change base
     return self
 
   # base with UNSHARD
@@ -1066,7 +1052,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   # the storage this uop ultimately targets: base with UNSHARD, BITCAST and AFTER stripped
   @recursive_property
   def _storage_base(self) -> UOp | None:
-    if self.op in GroupOp.Movement | {Ops.DETACH, Ops.BITCAST, Ops.AFTER, Ops.UNSHARD}:
+    if self.op in GroupOp.Movement | {Ops.BITCAST, Ops.AFTER, Ops.UNSHARD}:
       return self.src[0].storage_base
     return None
 
@@ -1316,7 +1302,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     # a bare STAGE (same-device materialization) keeps the source's buffer
     if self.op is Ops.STAGE and self.arg is None:
       return self.src[0].buffer
-    if self.op in {Ops.CONTIGUOUS_BACKWARD, Ops.RESHAPE, Ops.UNSHARD, Ops.DETACH, Ops.AFTER, Ops.BITCAST}:
+    if self.op in {Ops.RESHAPE, Ops.UNSHARD, Ops.AFTER, Ops.BITCAST}:
       return self.src[0].buffer
     # this buffer can process disk tensors and simple movement ops.
     # NOTE: the view Buffer returned here is transient (short-lived), it only wraps an offset into the base BUFFER's storage
@@ -1587,7 +1573,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     # PAD adds zeros, as does a read with a masked coordinate
     if self.op is Ops.PAD or (self.op is Ops.INDEX and not all(c.get_valid() is UOp.const(True) for c in self.src[1:])):
       return min(self.src[0].vmin, 0), max(self.src[0].vmax, 0)
-    if self.op in GroupOp.Movement | {Ops.INDEX, Ops.STAGE, Ops.AFTER, Ops.DETACH, Ops.COPY, Ops.CONTIGUOUS_BACKWARD}:
+    if self.op in GroupOp.Movement | {Ops.INDEX, Ops.STAGE, Ops.AFTER, Ops.COPY}:
       return self.src[0]._min_max
     if self.op is Ops.CAST and dtypes.is_float(self.dtype):
       return rounded(self.dtype, *self.src[0]._min_max)
@@ -1745,9 +1731,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   def call(
     self,
     *srcs: UOp,
-    grad_fxn: Callable | None = None,
     precompile: bool = False,
-    precompile_backward: bool = False,
     inline: bool = False,
     hcq: HCQInfo | None = None,
   ) -> UOp:
@@ -1758,7 +1742,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     assert all(r.axis_type is AxisType.DEVICE for r in self.ranges), f"ranges {self.ranges} are leaking out of the call in {self.render_uir()}"
     # an external C call is a CALL on a NATIVE body stating the (possibly void) return dtype, the callee
     # (a function pointer) in source, rendered as an indirect call
-    return UOp(Ops.CALL, src=(self,) + srcs, arg=CallInfo(grad_fxn, precompile, precompile_backward, inline, hcq))
+    return UOp(Ops.CALL, src=(self,) + srcs, arg=CallInfo(precompile, inline, hcq))
 
   def lift_args(self, free: list[UOp]) -> UOp:
     """the CALL's body reads these from the enclosing scope: each becomes a PARAM at a new slot and its value an arg after the others.
@@ -1772,9 +1756,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   def call_with_outputs(
     values: tuple[UOp, ...],
     *srcs: UOp,
-    grad_fxn: Callable | None = None,
     precompile: bool = False,
-    precompile_backward: bool = False,
     output_pos: tuple[int, ...] | None = None,
   ) -> tuple[UOp, ...]:
     """call a body producing the given values, returning the outputs. the body stores into output PARAMs, and the
@@ -1794,7 +1776,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     param_map: list[UOp | None] = [None if i in pos else next(it) for i in range(len(srcs) + len(values))]
     # nothing has a device, so the call can't run on its own: it's inlined where its values are used
     if default_dev is None:
-      precompile = precompile_backward = False
+      precompile = False
 
     def mint(o: UOp, p: int) -> tuple[UOp, UOp]:
       # Declare output storage in the callee's shape, then bind its shape in the caller's scope.
@@ -1809,16 +1791,16 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     body = UOp.sink(*[p.store(v) for v, (_, p) in zip(values, outputs)])
     out = iter(rets)
     args = [next(out) if x is None else x.contiguous() if precompile else x for x in param_map]
-    call = body.call(*args, grad_fxn=grad_fxn, precompile=precompile, precompile_backward=precompile_backward)
+    call = body.call(*args, precompile=precompile)
     return tuple(r.after(call) for r in rets)
 
   # one-line convenience for the single-output case: self is the value
   def call_with_output(self, *srcs: UOp, **kwargs) -> UOp:
     return UOp.call_with_outputs((self,), *srcs, **kwargs)[0]
 
-  def custom_kernel(*srcs: UOp, fxn: Callable, grad_fxn: Callable | None = None) -> list[UOp]:
+  def custom_kernel(*srcs: UOp, fxn: Callable) -> list[UOp]:
     placeholders = [s.replace(arg=replace(s.arg, slot=i, val=None)) if s.is_variable else UOp.placeholder_like(s, slot=i) for i, s in enumerate(srcs)]
-    kernel = fxn(*placeholders).call(*srcs, grad_fxn=grad_fxn)
+    kernel = fxn(*placeholders).call(*srcs)
     return [s.after(kernel) for s in srcs]
 
   @functools.cached_property
@@ -1945,19 +1927,15 @@ class NativeInfo:
 
 @dataclass(frozen=True)
 class CallInfo:
-  grad_fxn: Callable | None = None
   precompile: bool = False
-  precompile_backward: bool = False
   inline: bool = False
   hcq: HCQInfo | None = None
 
-  # grad_fxn can't be pickled
   def __reduce__(self):
-    return (CallInfo, (None, self.precompile, self.precompile_backward, self.inline, self.hcq))
+    return (CallInfo, (self.precompile, self.inline, self.hcq))
 
   def __repr__(self):
-    gf = id(self.grad_fxn) if self.grad_fxn else None
-    return f"CallInfo({gf}, {self.precompile}, {self.precompile_backward}, {self.inline}, {self.hcq})"
+    return f"CallInfo({self.precompile}, {self.inline}, {self.hcq})"
 
 
 # ******** ops in python ********

@@ -289,8 +289,7 @@ def torch_load(t: Tensor) -> dict[str, Tensor]:
   storage_source: dict[str | int, Tensor] = {}
   lens: dict[str | int, int] = {}
 
-  def _rebuild_tensor_v2(storage, storage_offset, size, stride, requires_grad=None, backward_hooks=None, metadata=None):
-    # print(storage, storage_offset, size, stride, requires_grad, backward_hooks, metadata)
+  def _rebuild_tensor_v2(storage, storage_offset, size, stride, *args, metadata=None, **kwargs):
     lens[storage[2]] = storage[4] * storage[1].itemsize
     if storage[2] not in storage_source:
       return None

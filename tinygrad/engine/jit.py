@@ -176,7 +176,7 @@ class _TinyJit(Generic[ReturnType]):
         input_vars = {x.unbound() for _, externs in exports for x in externs.values() if x.is_variable and x.expr in var_vals}
         exports = prune_exports(exports, set(input_buf_uops) | input_vars, capture_var_vals)
       storage = dedup(x for _, externs in exports for x in externs.values() if not x.is_variable and x not in input_buf_uops)
-      # hold all buffers with real storage reachable from live Tensors (e.g. lazy .grad created during capture) and all buffers with
+      # hold all buffers with real storage reachable from live Tensors and all buffers with
       # allocated storage in the captured linear (e.g. constants baked in by copies): the memory planner can't suballocate those
       live = {u for tref in list(all_tensors) if (t := tref()) is not None for u in t.uop.toposort() if u.op is Ops.BUFFER}
       held = tuple(u for u in storage if u in live or u.buffer.is_allocated())

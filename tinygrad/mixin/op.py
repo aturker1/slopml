@@ -522,33 +522,6 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     xs = [x.permute([s.index(c) for c in alpha if c in s]).reshape([sz[c] if c in s else 1 for c in alpha]) for s, x in zip(inputs, xs)]
     return cls.uprod(*xs).sum(list(range(len(rhs), len(alpha))), dtype=dtype)
 
-  def gradient(self, *targets: Self, gradient: Self | None = None) -> list[Self]:
-    """
-    Computes the gradient of the targets with respect to self.
-
-    ```python exec="true" source="above" session="tensor" result="python"
-    x = Tensor.eye(3)
-    y = Tensor([[2.0,0,-2.0]])
-    z = y.matmul(x).sum()
-    dx, dy = z.gradient(x, y)
-
-    print(dx.tolist())  # dz/dx
-    print(dy.tolist())  # dz/dy
-    ```
-    """
-    assert gradient is not None or self.shape == tuple(), "when no gradient is provided, backward must be called on a scalar tensor"
-    if not (self.is_floating_point() and all(t.is_floating_point() for t in targets)):
-      raise RuntimeError("only float Tensors have gradient")
-    if any(t.dtype in dtypes.weaks for t in targets):
-      raise RuntimeError("cannot take gradient wrt a weak Tensor")
-    from tinygrad.mixin.gradient import compute_gradient
-
-    if gradient is None:
-      gradient = self.const_like(1.0)
-    target_uops = [t._uop for t in targets]
-    grads = compute_gradient(self._uop, gradient._uop, set(target_uops))
-    return [self._wrap_uop(grads[x] if x in grads else x.const_like(0)) for x in target_uops]
-
   def min(self, axis: int | Sequence[int] | None = None, keepdim=False) -> Self:
     """
     Returns the minimum value of the tensor along the specified axis or axes.
@@ -730,11 +703,11 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     print(t.logsumexp(axis=1).numpy())
     ```
     """
-    m = (mx := self.max(axis=axis, keepdim=True).detach()).isfinite().where(mx, 0)
+    m = (mx := self.max(axis=axis, keepdim=True)).isfinite().where(mx, 0)
     return (self - m).exp().sum(axis=axis, keepdim=keepdim).log() + (m if keepdim else m.squeeze(axis))
 
   def _softmax(self, axis, dtype: DTypeLike | None = None) -> tuple[Self, Self, Self]:
-    m = self - self.max(axis=axis, keepdim=True).detach()
+    m = self - self.max(axis=axis, keepdim=True)
     if dtype is not None:
       m = m.cast(dtype)
     e = m.exp()
@@ -945,7 +918,7 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     x = self.transpose(axis, -1)
     last_dim_size = x.shape[-1]
     x_unsqueezed = x.unsqueeze(-2)
-    x_cummax = (mx := x.cummax(-1)[0].detach()).isfinite().where(mx, 0)
+    x_cummax = (mx := x.cummax(-1)[0]).isfinite().where(mx, 0)
     mask = self._tri(last_dim_size, last_dim_size, 1).logical_not()
     ret = mask.where(x_unsqueezed - x_cummax.unsqueeze(-1), self.dtype.min).exp().sum(-1).log() + x_cummax
     return ret.transpose(-1, axis)
@@ -1574,8 +1547,8 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     # (bs, cin_, tyx, HWI)
     pads = [(pB, pA + (-(s + pB + pA - 2) % 4)) for (pB, pA), s in zip(flat_to_grouped(padding_), self.shape[-len(HW) :])]
     d = self.pad(flatten(reversed(pads)))._pool(HWI, HWO)
-    # move HW to the front: # (HWI, bs, cin_, tyx); contiguous_backward keeps the input transform's adjoint out of the overlap accumulation
-    d = d.permute(*range(len(d.shape) - len(HW), len(d.shape)), *range(len(d.shape) - len(HW))).contiguous_backward()
+    # move HW to the front: # (HWI, bs, cin_, tyx)
+    d = d.permute(*range(len(d.shape) - len(HW), len(d.shape)), *range(len(d.shape) - len(HW))).contiguous()
     tyx = d.shape[-len(HWI) :]  # dim of tiling
 
     g = weight.permute(*range(len(weight.shape) - len(HW), len(weight.shape)), *range(len(weight.shape) - len(HW)))  # move HW to the front
@@ -1594,7 +1567,7 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     # merge groups and rcout, tyx and HWO: (bs, groups, cout, *yx), shrink to final
     ret = ret.reshape(bs, cout, *[c * HWO[i] for i, c in enumerate(tyx)]).shrink_to(bs, cout, *oyx)
 
-    return (ret if bias is None else ret.add(bias.reshape(1, -1, *[1 for _ in range(len(HW))]))).contiguous().contiguous_backward()
+    return (ret if bias is None else ret.add(bias.reshape(1, -1, *[1 for _ in range(len(HW))]))).contiguous()
 
   # *** image function replacements (used when IMAGE is set) ***
 

@@ -121,10 +121,6 @@ class Ops(FastEnum):
 
   # ** 6 -- ops that don't exist in programs **
 
-  # ops that adjust the behavior of the scheduler
-  CONTIGUOUS_BACKWARD = auto()
-  DETACH = auto()
-
   # buffer ops
   STAGE = auto()
   COPY = auto()
@@ -193,10 +189,8 @@ class GroupOp:
     Ops.REDUCE,
     Ops.AFTER,
     Ops.RANGE,
-    Ops.CONTIGUOUS_BACKWARD,
     Ops.COPY,
     Ops.STAGE,
-    Ops.DETACH,
     Ops.MSTACK,
     Ops.MSELECT,
     Ops.ALLREDUCE,

@@ -63,7 +63,6 @@ pm_export: PatternMatcher = PatternMatcher([
   (UPat((Ops.BUFFER, Ops.PARAM), name="x"), to_extern),
   (UPat(Ops.ALLOC, name="b"), canonicalize_alloc),
   (UPat(Ops.CALL, name="c"), export_call),
-  (UPat((Ops.DETACH, Ops.CONTIGUOUS_BACKWARD), name="x"), lambda x: x.src[0]),
 ])
 
 # *** all in scope Tensors are here. this gets relevant UOps ***
@@ -117,7 +116,7 @@ class Tensor(Mixin):
   ```
   """
 
-  __slots__ = "uop", "is_param", "grad"
+  __slots__ = ("uop",)
 
   def __init__(
     self,
@@ -132,11 +131,6 @@ class Tensor(Mixin):
         device = data.device
     _dtype: DType | None = to_dtype(dtype) if dtype is not None else None
     del dtype
-
-    # tensors can have gradients if you have called .backward
-    self.grad: Tensor | None = None
-
-    self.is_param: bool = True
 
     # create a UOp from the different types of inputs
     if data is None:
@@ -176,7 +170,7 @@ class Tensor(Mixin):
       return self
     # directly create the Tensor
     ret = Tensor.__new__(Tensor)
-    ret.uop, ret.grad, ret.is_param = new_uop, None, True
+    ret.uop = new_uop
     # add to all_tensors after construction succeeds
     all_tensors[weakref.ref(ret, all_tensors.pop)] = None
     return ret
@@ -197,14 +191,10 @@ class Tensor(Mixin):
   def const(b: ConstLike, dtype: DType | None = None) -> Tensor:
     return Tensor(UOp.const(b, dtype))
 
-  def is_param_(self, is_param: bool = True) -> Tensor:
-    self.is_param = is_param
-    return self
-
   def __repr__(self):
     ld = self.uop
     ld_repr = f"<UOp {ld.device} {ld.shape} {str(ld.dtype)[7:]}>"
-    return f"<Tensor {ld_repr} on {self.device} with grad {(self.grad.uop if self.grad is not None else None)!r}>"
+    return f"<Tensor {ld_repr} on {self.device}>"
 
   # Python has a non moving GC, so this should be okay
   def __hash__(self):
@@ -223,16 +213,16 @@ class Tensor(Mixin):
   def as_param(self, slot: int):
     return Tensor(self.uop.param_like(slot))
 
-  def call(self, *lst: Tensor, fxn: Tensor | UOp, grad_fxn: Callable | None = None) -> Tensor:
-    return Tensor(fxn._uop.call_with_output(*[t.uop for t in (self,) + lst], grad_fxn=grad_fxn))
+  def call(self, *lst: Tensor, fxn: Tensor | UOp) -> Tensor:
+    return Tensor(fxn._uop.call_with_output(*[t.uop for t in (self,) + lst]))
 
-  def custom_kernel(self, *lst: Tensor, fxn: Callable, grad_fxn: Callable | None = None) -> list[Tensor]:
+  def custom_kernel(self, *lst: Tensor, fxn: Callable) -> list[Tensor]:
     """
     Call into a custom kernel written in UOps. Returns the Tensors after the Kernel has been applied.
 
     This API is alpha and may change.
     """
-    return [Tensor(u) for u in UOp.custom_kernel(*[t.uop for t in (self,) + lst], fxn=fxn, grad_fxn=grad_fxn)]
+    return [Tensor(u) for u in UOp.custom_kernel(*[t.uop for t in (self,) + lst], fxn=fxn)]
 
   @rewrite_group(lambda *tensors, ret, **_: f"Export {len(tensors)} -> {len(ret[1])} externs")
   def export(self, *lst: Tensor) -> tuple[UOp, tuple[UOp, ...]]:
@@ -250,7 +240,7 @@ class Tensor(Mixin):
     # The outputs and the ALLOCs beneath their wrappers get bound storage, so all aliases share storage and call dependencies.
     bases = {x.base for x in sink.src}
     for x in list(bases):
-      while x.op in {Ops.STAGE, Ops.DETACH, Ops.CONTIGUOUS_BACKWARD}:
+      while x.op is Ops.STAGE:
         x = x.src[0].base
       if (b := x.storage_base).op is Ops.ALLOC:
         bases.add(b)
@@ -264,8 +254,8 @@ class Tensor(Mixin):
       elif x in bases and u.needs_storage():
         # unwrap the rebuilt output to the compute; a STAGE means a contiguous view was requested
         src, contiguous = u, False
-        while src.op in {Ops.STAGE, Ops.DETACH, Ops.CONTIGUOUS_BACKWARD}:
-          contiguous |= src.op is Ops.STAGE
+        while src.op is Ops.STAGE:
+          contiguous = True
           src = src.src[0]
         if src.is_virtual or src.on_disk() or 0 in src.shape or src.has_buffer_identity(after_ok=True):
           u = src
@@ -374,7 +364,7 @@ class Tensor(Mixin):
       x = Tensor(x.uop, device=self.device)
     assigned_to = self.uop.storage_base
     views = [self.uop]
-    while views[-1].op in GroupOp.Movement | {Ops.BITCAST, Ops.DETACH}:
+    while views[-1].op in GroupOp.Movement | {Ops.BITCAST}:
       views.append(views[-1].src[0])
     # assigning to a pending value that views no other live tensor is initialization, not a write: the whole tensor is
     # overwritten, so the pending value is dead. (a broadcast const like `const_like` is EXPAND(CONST) but views nothing)
@@ -460,10 +450,7 @@ class Tensor(Mixin):
     Creates a clone of this tensor allocating a separate buffer for the data.
     If `device` is specified, the clone is placed on that device.
     """
-    ret = Tensor(self.uop.clone(device=device))
-    if self.grad is not None:
-      ret.grad = self.grad.clone(device=device)
-    return ret.is_param_(self.is_param)
+    return Tensor(self.uop.clone(device=device))
 
   def to(self, device: str | tuple[str, ...] | None, force: bool = False) -> Tensor:
     """
@@ -476,26 +463,19 @@ class Tensor(Mixin):
     if isinstance(device, str) and is_disk_device(device):
       if isinstance(self.device, tuple):
         raise RuntimeError("gather to a single device before storing to DISK")
-      if self.grad is not None:
-        raise RuntimeError("tensor and gradient need separate DISK destinations; use explicit STOREs")
       dst = self.uop.empty_like(device=device)
       ret = Tensor(dst.after(dst.store(self.uop.cast(dst.dtype))))
     elif self.uop.on_creation_device():
       ret = Tensor(self.uop.clone(device))
     else:
       ret = Tensor(self.uop.copy_to_device(device))
-    if self.grad is not None:
-      ret.grad = self.grad.to(device, force=force)
-    return ret.is_param_(self.is_param)
+    return ret
 
   def to_(self, device: str | tuple[str, ...] | None) -> Tensor:
     """
     Moves the tensor to the given device in place.
     """
-    real = self.to(device)
-    if self.grad is not None and real.grad is not None:
-      self.grad.replace(real.grad)
-    return self.replace(real)
+    return self.replace(self.to(device))
 
   def shard(self, devices: tuple[str, ...], axis: int | None = None) -> Tensor:
     """
@@ -516,7 +496,7 @@ class Tensor(Mixin):
     # a shard of a load from a creation device (disk/npy/python) wants the copy to persist, so it inserts a clone
     src = self.uop.clone(devices) if self.uop.on_creation_device() else self.uop
     uop = src.shard(devices, None if axis is None else self._resolve_dim(axis))
-    return Tensor(uop).is_param_(self.is_param)
+    return Tensor(uop)
 
   def shard_(self, devices: tuple[str, ...], axis: int | None = None) -> Tensor:
     """
@@ -594,35 +574,6 @@ class Tensor(Mixin):
     counter = Tensor._device_rng_counters[device]
     counter.assign(counter + num)
     return Tensor._device_seeds[device], (counter - num).bitcast(dtypes.uint32)
-
-  # ***** toposort and backward pass *****
-
-  def backward(self, gradient: Tensor | None = None) -> Tensor:
-    """
-    Propagates the gradient of a tensor backwards through the computation graph.
-    If the 'gradient' argument is not provided, the tensor must be a scalar, and the gradient is implicitly set to 1.0.
-    ```python exec="true" source="above" session="tensor" result="python"
-    t = Tensor([1.0, 2.0, 3.0, 4.0])
-    t.sum().backward()
-    print(t.grad.numpy())
-    ```
-    """
-    all_uops = self.uop.toposort()
-    # backward fills .grad for every in-scope float tensor on a device that can hold it (DISK cannot)
-    tensors_need_grad: list[Tensor] = [
-      t
-      for tref in list(all_tensors)
-      if (t := tref()) is not None and t.uop in all_uops and t.is_floating_point() and t.device is not None and not t.uop.on_disk()
-    ]
-    for t, g in zip(tensors_need_grad, self.gradient(*tensors_need_grad, gradient=gradient)):
-      assert g.shape == t.shape, f"grad shape must match tensor shape, {g.shape!r} != {t.shape!r}"
-      if g.device is None:
-        g = g.clone(device=t.device)
-      if t.grad is None:
-        t.grad = g
-      else:
-        t.grad.assign(t.grad + g.to(t.grad.device))
-    return self
 
   # ***** movement ops *****
 
