@@ -6,36 +6,54 @@ from tinygrad.uop.ops import UOp, UPat, Ops, PatternMatcher
 
 TRANSCENDENTAL_DTYPES = (dtypes.float16, dtypes.float32, dtypes.float64)
 
-def _lazy_map_numbers(x:UOp, inf:UOp, _inf:UOp, nan:UOp, ratio:UOp):
+
+def _lazy_map_numbers(x: UOp, inf: UOp, _inf: UOp, nan: UOp, ratio: UOp):
   """replace inf -> inf, -inf -> _inf, nan -> nan, otherwise -> ratio"""
   return x.ne(math.inf).where(x.ne(x).where(nan, x.ne(-math.inf).where(ratio, _inf)), inf)
 
+
 # *** helper functions for bit manipulation ***
-def mantissa_bits(d:DType) -> int: return dtypes.finfo(d)[1]
-def exponent_bias(d:DType) -> int: return (1 << (dtypes.finfo(d)[0] - 1)) - (0 if d in dtypes.fp8_fnuz else 1)
-def exponent_mask(d:DType) -> int: return (1 << dtypes.finfo(d)[0]) - 1
+def mantissa_bits(d: DType) -> int:
+  return dtypes.finfo(d)[1]
+
+
+def exponent_bias(d: DType) -> int:
+  return (1 << (dtypes.finfo(d)[0] - 1)) - (0 if d in dtypes.fp8_fnuz else 1)
+
+
+def exponent_mask(d: DType) -> int:
+  return (1 << dtypes.finfo(d)[0]) - 1
+
 
 # **** utils ****
-def shr(x:UOp|int, y:UOp|int) -> UOp: return x // (2**(y.simplify().val) if isinstance(y, UOp) else 2**y)
-def shl(x:UOp|int, y:UOp|int) -> UOp: return x * (2**(y.simplify().val) if isinstance(y, UOp) else 2**y)
+def shr(x: UOp | int, y: UOp | int) -> UOp:
+  return x // (2 ** (y.simplify().val) if isinstance(y, UOp) else 2**y)
 
-def rintk(d:UOp) -> UOp:
+
+def shl(x: UOp | int, y: UOp | int) -> UOp:
+  return x * (2 ** (y.simplify().val) if isinstance(y, UOp) else 2**y)
+
+
+def rintk(d: UOp) -> UOp:
   """round d:float to int away from 0"""
   out_dtype = {dtypes.float64: dtypes.int64, dtypes.float32: dtypes.int32, dtypes.float16: dtypes.int16}[d.dtype]
-  return (d + (d<0.0).where(d.const_like(-0.5), d.const_like(0.5))).cast(out_dtype)
+  return (d + (d < 0.0).where(d.const_like(-0.5), d.const_like(0.5))).cast(out_dtype)
 
-def pow2if(q:UOp, float_dtype:DType):
+
+def pow2if(q: UOp, float_dtype: DType):
   """cast(2^q, float_dtype) where q is an integer of the same width as float_dtype, in the range of [-126, 127]"""
   return shl(q + exponent_bias(float_dtype), mantissa_bits(float_dtype)).bitcast(float_dtype)
 
-def ilogb2k(d:UOp) -> UOp:
+
+def ilogb2k(d: UOp) -> UOp:
   """calculate the integer part of log2(d), where d is normalized fp value in the range of [0, +inf)."""
   assert d.dtype in TRANSCENDENTAL_DTYPES
   dint = d.bitcast({dtypes.float64: dtypes.int64, dtypes.float32: dtypes.int32, dtypes.float16: dtypes.int16}[d.dtype])
   # -1 <= ilog2bk(d) <= 128
   return (shr(dint, mantissa_bits(d.dtype)) & exponent_mask(d.dtype)) - exponent_bias(d.dtype)
 
-def ldexp3k(d:UOp, e:UOp) -> UOp:
+
+def ldexp3k(d: UOp, e: UOp) -> UOp:
   """d*2^e. e is a number obtained by casting an integer in the range [-127, 127] to a float. d is any float number."""
   assert d.dtype in TRANSCENDENTAL_DTYPES and e.dtype in TRANSCENDENTAL_DTYPES
   dtype = {dtypes.float64: dtypes.int64, dtypes.float32: dtypes.int32, dtypes.float16: dtypes.int16}[d.dtype]
@@ -43,12 +61,14 @@ def ldexp3k(d:UOp, e:UOp) -> UOp:
   m2 = shl(e.cast(dtype), mantissa_bits(d.dtype))
   return (m1 + m2).bitcast(d.dtype)
 
-def ldexp2k(d:UOp, e:UOp) -> UOp:
+
+def ldexp2k(d: UOp, e: UOp) -> UOp:
   """d*2^e. much faster than ldexp3k but risky. d > 0 and d is not denormal."""
   assert d.dtype in TRANSCENDENTAL_DTYPES and e.dtype in (dtypes.int16, dtypes.int32, dtypes.int64)
   return (d * pow2if(shr(e, 1), d.dtype)) * pow2if(e - shr(e, 1), d.dtype)
 
-def frexp(v:UOp) -> tuple[UOp, UOp]:
+
+def frexp(v: UOp) -> tuple[UOp, UOp]:
   """frexp(v) -> (mantissa, exponent) assuming v != 0"""
   assert v.dtype in TRANSCENDENTAL_DTYPES
   # m1 = masks for mantissa, m2 = masks to normalize the mantissa.
@@ -61,8 +81,9 @@ def frexp(v:UOp) -> tuple[UOp, UOp]:
   exp = exponent - exponent_bias(v.dtype) + 1
   return mantissa, exp
 
+
 # *** reduction algorithms for sine ***
-def payne_hanek_reduction(d:UOp) -> tuple[UOp, UOp]:
+def payne_hanek_reduction(d: UOp) -> tuple[UOp, UOp]:
   """
   Performs Payne-Hanek Reduction: computes the remainder of `d` modulo pi/2 for the values `d` where
     39800.0 <= d <= +Inf
@@ -73,7 +94,7 @@ def payne_hanek_reduction(d:UOp) -> tuple[UOp, UOp]:
   assert d.dtype in TRANSCENDENTAL_DTYPES
   # https://stackoverflow.com/questions/30463616/payne-hanek-algorithm-implementation-in-c/30465751#30465751
   # 190 bits of 2/pi for Payne-Hanek style argument reduction
-  two_over_pi_f = [0x00000000, 0x28be60db, 0x9391054a, 0x7f09d5f4, 0x7d4d3770, 0x36d8a566, 0x4f10e410]
+  two_over_pi_f = [0x00000000, 0x28BE60DB, 0x9391054A, 0x7F09D5F4, 0x7D4D3770, 0x36D8A566, 0x4F10E410]
 
   intermediate_dtype = dtypes.float32 if d.dtype == dtypes.float16 else d.dtype
 
@@ -84,13 +105,17 @@ def payne_hanek_reduction(d:UOp) -> tuple[UOp, UOp]:
   e = e.cast(dtypes.int32) & 31
   offset = 32 - e
 
-  def _take(an:UOp, offset:int, count:int=0) -> UOp:
+  def _take(an: UOp, offset: int, count: int = 0) -> UOp:
     """an = two_over_pi_f[i+offset]"""
-    if count+offset < len(two_over_pi_f) - 1:
-      an = i.ne(count).where(_take(an, offset, count=count+1), an.const_like(two_over_pi_f[count+offset]))
+    if count + offset < len(two_over_pi_f) - 1:
+      an = i.ne(count).where(_take(an, offset, count=count + 1), an.const_like(two_over_pi_f[count + offset]))
     return an
-  def _shl_lazy(x:UOp, y:UOp): return (x.cast(dtypes.uint64) << y.cast(dtypes.uint64)).cast(dtypes.uint32)
-  def _shr_lazy(x:UOp, y:UOp): return (x.cast(dtypes.uint64) >> y.cast(dtypes.uint64)).cast(dtypes.uint32)
+
+  def _shl_lazy(x: UOp, y: UOp):
+    return (x.cast(dtypes.uint64) << y.cast(dtypes.uint64)).cast(dtypes.uint32)
+
+  def _shr_lazy(x: UOp, y: UOp):
+    return (x.cast(dtypes.uint64) >> y.cast(dtypes.uint64)).cast(dtypes.uint32)
 
   a = [_take(UOp.const(0, dtypes.uint32), i) for i in range(4)]
   #  (two_over_pi_f[Int(i) + n] << e) | (two_over_pi_f[Int(i) + n+1] >> (nbits - e))
@@ -99,25 +124,29 @@ def payne_hanek_reduction(d:UOp) -> tuple[UOp, UOp]:
   mi = _shl_lazy(a[1], e) | _shr_lazy(a[2], offset)
   lo = _shl_lazy(a[2], e) | _shr_lazy(a[3], offset)
 
-  def _hp_mul(x:UOp, y:UOp) -> UOp: return x.cast(dtypes.uint64) * y.cast(dtypes.uint64)
+  def _hp_mul(x: UOp, y: UOp) -> UOp:
+    return x.cast(dtypes.uint64) * y.cast(dtypes.uint64)
+
   # compute x * 2/pi
   p = shl(_hp_mul(ia, hi), 32) + _hp_mul(ia, mi) + shr(_hp_mul(ia, lo), 32)
 
   # round quotient to nearest
   q = shr(p, 62).cast(dtypes.int32)
-  p = p & 0x3fffffffffffffff
+  p = p & 0x3FFFFFFFFFFFFFFF
   r = (p.cast(intermediate_dtype) * (3.4061215800865545e-19)).cast(d.dtype)
 
   # if fraction >= 0.5, r -= pi/2, q += 1
-  return (f<0.5).where(r, r - math.pi/2), (f<0.5).where(q, q + 1)
+  return (f < 0.5).where(r, r - math.pi / 2), (f < 0.5).where(q, q + 1)
 
-def cody_waite_reduction(d:UOp) -> tuple[UOp, UOp]:
+
+def cody_waite_reduction(d: UOp) -> tuple[UOp, UOp]:
   """
   Performs Cody-Waite Reduction: computes the reminder of `d` modulo pi/2 for the values `d` where
       0 <= abs(d) <= 39800.0
   Returns a tuple of `(r, q)`, where the output format is the same as that of `payne_hanek_reduction`.
   """
-  def _reduce_d(x:UOp, q:UOp):
+
+  def _reduce_d(x: UOp, q: UOp):
     # https://github.com/shibatch/sleef/blob/4e08851f59fc2b545f9c393c6a23dfd311a26308/src/libm/sleefdp.c#L789-L823
     if x.dtype == dtypes.float64:
       # https://github.com/shibatch/sleef/blob/f6d8a841fbfddd26ce712834d4da220cd76048fb/src/common/misc.h#L77
@@ -142,31 +171,53 @@ def cody_waite_reduction(d:UOp) -> tuple[UOp, UOp]:
 
   m_1_pi = 0.318309886183790671537767526745028724
   qdh = (d * (m_1_pi / 2.0**24)).cast(dtypes.int64).cast(d.dtype) * (2.0**24)
-  quadrant = rintk(d * m_1_pi -qdh) if d.dtype == dtypes.float64 else rintk(d * m_1_pi)
+  quadrant = rintk(d * m_1_pi - qdh) if d.dtype == dtypes.float64 else rintk(d * m_1_pi)
   return _reduce_d(d, quadrant.cast(d.dtype)), quadrant.cast(dtypes.int32)
 
+
 # *** approximate sine on small angle. ***
-def trig_poly(d:UOp, coeff32, coeff64): return d * (polyN(d*d, coeff64) if d.dtype == dtypes.float64 else polyN(d*d, coeff32))
+def trig_poly(d: UOp, coeff32, coeff64):
+  return d * (polyN(d * d, coeff64) if d.dtype == dtypes.float64 else polyN(d * d, coeff32))
+
+
 # approximate sine on [-pi/2, pi/2]
-def sin_poly(d:UOp) -> UOp:
-  return trig_poly(d, [2.6083159809786593541503e-06, -0.0001981069071916863322258, 0.00833307858556509017944336, -0.166666597127914428710938, 1.0],
-                      [-7.97255955009037868891952e-18, 2.81009972710863200091251e-15, -7.64712219118158833288484e-13, 1.60590430605664501629054e-10,
-                       -2.50521083763502045810755e-08, 2.75573192239198747630416e-06, -0.000198412698412696162806809, 0.00833333333333332974823815,
-                       -0.166666666666666657414808,    1.0])
+def sin_poly(d: UOp) -> UOp:
+  return trig_poly(
+    d,
+    [2.6083159809786593541503e-06, -0.0001981069071916863322258, 0.00833307858556509017944336, -0.166666597127914428710938, 1.0],
+    [
+      -7.97255955009037868891952e-18,
+      2.81009972710863200091251e-15,
+      -7.64712219118158833288484e-13,
+      1.60590430605664501629054e-10,
+      -2.50521083763502045810755e-08,
+      2.75573192239198747630416e-06,
+      -0.000198412698412696162806809,
+      0.00833333333333332974823815,
+      -0.166666666666666657414808,
+      1.0,
+    ],
+  )
 
-def _ifand(q:UOp, n:int): return (q & n).ne(0)
 
-def sin_poly_small(d:UOp, q:UOp) -> UOp:
+def _ifand(q: UOp, n: int):
+  return (q & n).ne(0)
+
+
+def sin_poly_small(d: UOp, q: UOp) -> UOp:
   r = sin_poly(d)
   return r * _ifand(q, 1).where(r.const_like(-1), r.const_like(1))
 
-def sin_poly_large(d:UOp, q:UOp) -> UOp:
+
+def sin_poly_large(d: UOp, q: UOp) -> UOp:
   r = sin_poly(d + _ifand(q, 1).where(d.const_like(math.pi / 2), d.const_like(0)))
   return r * _ifand(q, 2).where(r.const_like(-1), r.const_like(1))
 
+
 # *** toplevel functions for xsin/xlog2/xexp2 ***
 
-def xsin(d:UOp, fast:bool=False, switch_over:float=30.0) -> UOp:
+
+def xsin(d: UOp, fast: bool = False, switch_over: float = 30.0) -> UOp:
   """
   Implements a 1.0 ULP approximation for Ops.SIN.
   - fast=True assumes x <= switch_over.
@@ -176,20 +227,22 @@ def xsin(d:UOp, fast:bool=False, switch_over:float=30.0) -> UOp:
   # mask +-inf/nan as zero
   x = _lazy_map_numbers(d, d.const_like(0.0), d.const_like(0.0), d.const_like(0.0), d)
   # x_sign = sign(x)
-  x_sign = x.ne(0).where((x<0).where(x.const_like(-1), x.const_like(1)), x.const_like(0))
+  x_sign = x.ne(0).where((x < 0).where(x.const_like(-1), x.const_like(1)), x.const_like(0))
   x_abs = x * x_sign
   r, q = (cody_waite_reduction if fast else payne_hanek_reduction)(x_abs)
-  if fast: result = sin_poly_small(r, q)
+  if fast:
+    result = sin_poly_small(r, q)
   else:
     # Payne Hanek Reduction assumes abs(x) >= pi/4, so for smaller values, use cody_waite_reduction.
     r_small, q_small = cody_waite_reduction(x_abs)
-    result = (x_abs<switch_over).where(sin_poly_small(r_small, q_small), sin_poly_large(r, q))
+    result = (x_abs < switch_over).where(sin_poly_small(r_small, q_small), sin_poly_large(r, q))
   # adjusts the sign for abs(x)
   result = result * x_sign
   # sin(Inf) = NaN, sin(-Inf) = NaN, sin(NaN) = NaN
   return _lazy_map_numbers(d, d.const_like(math.nan), d.const_like(math.nan), d.const_like(math.nan), result)
 
-def xexp2(d:UOp) -> UOp:
+
+def xexp2(d: UOp) -> UOp:
   """
   Implements a 1.0 ULP approximation for Ops.EXP2
   - Paper: https://arxiv.org/pdf/2001.09258
@@ -202,20 +255,36 @@ def xexp2(d:UOp) -> UOp:
   s = x - q
   # a polynomial approximation with 13 non-zero terms in the range of [−(log 2)/2,(log 2)/2].
   if d.dtype == dtypes.float64:
-    u = polyN(s, [0.4434359082926529454e-9, 0.7073164598085707425e-8, 0.1017819260921760451e-6, 0.1321543872511327615e-5, 0.1525273353517584730e-4,
-                  0.1540353045101147808e-3, 0.1333355814670499073e-2, 0.9618129107597600536e-2, 0.5550410866482046596e-1, 0.2402265069591012214e+0,
-                  0.6931471805599452862e+0, 0.1000000000000000000e+1])
-  else: u = polyN(s, [0.1535920892e-3, 0.1339262701e-2, 0.9618384764e-2, 0.5550347269e-1, 0.2402264476e+0, 0.6931471825e+0, 1.0])
-  u = ldexp2k(u, q) # u*2^q
+    u = polyN(
+      s,
+      [
+        0.4434359082926529454e-9,
+        0.7073164598085707425e-8,
+        0.1017819260921760451e-6,
+        0.1321543872511327615e-5,
+        0.1525273353517584730e-4,
+        0.1540353045101147808e-3,
+        0.1333355814670499073e-2,
+        0.9618129107597600536e-2,
+        0.5550410866482046596e-1,
+        0.2402265069591012214e0,
+        0.6931471805599452862e0,
+        0.1000000000000000000e1,
+      ],
+    )
+  else:
+    u = polyN(s, [0.1535920892e-3, 0.1339262701e-2, 0.9618384764e-2, 0.5550347269e-1, 0.2402264476e0, 0.6931471825e0, 1.0])
+  u = ldexp2k(u, q)  # u*2^q
   upper, lower = {dtypes.float64: (1024, -2000), dtypes.float32: (128, -150), dtypes.float16: (23, -22)}[d.dtype]
   # Replace x >= upper with +inf
   u = (d >= upper).where(d.const_like(math.inf), u)
   # Replace x < lower with zero.
-  u = (d<lower).where(d.const_like(0.0), u)
+  u = (d < lower).where(d.const_like(0.0), u)
   # exp2(NaN) = NaN
   return d.ne(d).where(d.const_like(math.nan), u)
 
-def xlog2(d:UOp) -> UOp:
+
+def xlog2(d: UOp) -> UOp:
   """
   Implements a 1.0 ULP approximation for Ops.LOG2
   Paper: https://arxiv.org/pdf/2001.09258 5.5
@@ -224,8 +293,8 @@ def xlog2(d:UOp) -> UOp:
   # float16 uses 2^10 for denormal scaling (2^64 overflows), float32/64 use 2^64
   denormal_exp = 10 if d.dtype == dtypes.float16 else 64
   FLT_MIN = d.const_like({dtypes.float16: 6.1e-5, dtypes.float32: 1e-4, dtypes.float64: 1e-4}[d.dtype])
-  is_denormal = d<FLT_MIN
-  a = is_denormal.where(d * (2.0 ** denormal_exp), d)
+  is_denormal = d < FLT_MIN
+  a = is_denormal.where(d * (2.0**denormal_exp), d)
 
   e = ilogb2k(a * (1.0 / 0.75)).cast(a.dtype)
   m = ldexp3k(a, -e)
@@ -234,11 +303,21 @@ def xlog2(d:UOp) -> UOp:
   x = (m - 1.0) / (m + 1.0)
   x2 = x * x
   if d.dtype == dtypes.float64:
-    t = polyN(x2, [0.2211941750456081490e+0, 0.2200768693152277689e+0, 0.2623708057488514656e+0, 0.3205977477944495502e+0,
-                   0.4121985945485324709e+0, 0.5770780162997058982e+0, 0.96179669392608091449])
+    t = polyN(
+      x2,
+      [
+        0.2211941750456081490e0,
+        0.2200768693152277689e0,
+        0.2623708057488514656e0,
+        0.3205977477944495502e0,
+        0.4121985945485324709e0,
+        0.5770780162997058982e0,
+        0.96179669392608091449,
+      ],
+    )
     r = t * (x * x2) + e + x * 2.885390081777926774
   else:
-    t = polyN(x2, [0.4374550283e+0, 0.5764790177e+0, 0.9618012905120])
+    t = polyN(x2, [0.4374550283e0, 0.5764790177e0, 0.9618012905120])
     # s_lo term (x*3.27e-08) only for float32 - underflows in float16
     r = t * (x * x2) + e + x * 2.8853900432586669922 + (x * 3.2734474483568488616e-08 if d.dtype == dtypes.float32 else 0)
 
@@ -247,13 +326,14 @@ def xlog2(d:UOp) -> UOp:
   # log2(0) = -Inf (handle both +0.0 and -0.0)
   r = d.ne(0.0).where(r, r.const_like(-math.inf))
   # log2(x) = NaN for x < 0
-  r = (d<-0.0).where(r.const_like(math.nan), r)
+  r = (d < -0.0).where(r.const_like(math.nan), r)
   # log2(-0.0) = -Inf. In certain devices like PTX, x == -0.0 won't be true. so making reciprocal.
   r = d.reciprocal().ne(-math.inf).where(r, r.const_like(-math.inf))
   # Check NaN last: comparisons of its reciprocal are not reliable on every backend.
   return d.ne(d).where(r.const_like(math.nan), r)
 
-def xpow(base:UOp, exponent:UOp) -> UOp:
+
+def xpow(base: UOp, exponent: UOp) -> UOp:
   # start with b ** e = exp2(e * log2(b))
   ret = (base < 0).where(-base, base).log2().mul(exponent).exp2()
   # negative base: nan for non-integer exponent, negate for odd integer exponent. -inf is never nan, it stays |base| ** exponent
@@ -263,31 +343,41 @@ def xpow(base:UOp, exponent:UOp) -> UOp:
   # x ** 0 = 1, including 0 ** 0 and inf ** 0
   return exponent.eq(0).where(ret.const_like(1), (base < 0).where(neg_base, ret))
 
-def xpow_int(base:UOp, exponent:UOp, dt:DType) -> UOp|None:
-  if dt not in dtypes.ints: return None
+
+def xpow_int(base: UOp, exponent: UOp, dt: DType) -> UOp | None:
+  if dt not in dtypes.ints:
+    return None
   # square and multiply over the exponent bits in unsigned, masking so products wrap instead of growing
   udt = dt if dtypes.is_unsigned(dt) else dtypes.uints[dtypes.sints.index(dt)]
-  ret, sq = (b:=base.cast(dt).bitcast(udt)).const_like(1), b
+  ret, sq = (b := base.cast(dt).bitcast(udt)).const_like(1), b
   edt = exponent.dtype
   lo, hi = (edt.min, edt.max) if edt in dtypes.ints and exponent.overflows(edt) else (exponent.vmin, exponent.vmax)
-  for i in range(nbits:=int(max(hi, 0)).bit_length()):
-    ret = ((exponent >> i) & 1).ne(0).where((ret*sq) & udt.max, ret)
-    if i < nbits-1: sq = (sq*sq) & udt.max
+  for i in range(nbits := int(max(hi, 0)).bit_length()):
+    ret = ((exponent >> i) & 1).ne(0).where((ret * sq) & udt.max, ret)
+    if i < nbits - 1:
+      sq = (sq * sq) & udt.max
   ret = ret.bitcast(dt)
-  if lo >= 0: return ret
+  if lo >= 0:
+    return ret
   # negative exponent truncates to 0, except for 1 and -1
   one = ret.const_like(1)
-  neg = (sb:=b.bitcast(dt)).eq(-1).where((exponent & 1).ne(0).where(-one, one), sb.eq(1).where(one, 0))
+  neg = (sb := b.bitcast(dt)).eq(-1).where((exponent & 1).ne(0).where(-one, one), sb.eq(1).where(one, 0))
   return (exponent < 0).where(neg, ret)
 
+
 @functools.cache
-def get_transcendental_patterns(ops:tuple[Ops, ...], force_transcendental:bool) -> PatternMatcher:
+def get_transcendental_patterns(ops: tuple[Ops, ...], force_transcendental: bool) -> PatternMatcher:
   pat: list[tuple[UPat, Callable]] = []
-  for op,f in ((Ops.EXP2, xexp2), (Ops.LOG2, xlog2), (Ops.SIN, xsin)):
+  for op, f in ((Ops.EXP2, xexp2), (Ops.LOG2, xlog2), (Ops.SIN, xsin)):
     if op not in ops or force_transcendental:
-      pat += [(UPat(op, dtype=TRANSCENDENTAL_DTYPES, src=(UPat.var("d"),)), f),
-              (UPat(op, dtype=tuple(dt for dt in dtypes.floats if dt not in TRANSCENDENTAL_DTYPES), src=(UPat.var("d"),), name="x"),
-                lambda x,d: d.cast(dtypes.float32).alu(x.op).cast(x.dtype))]
+      pat += [
+        (UPat(op, dtype=TRANSCENDENTAL_DTYPES, src=(UPat.var("d"),)), f),
+        (
+          UPat(op, dtype=tuple(dt for dt in dtypes.floats if dt not in TRANSCENDENTAL_DTYPES), src=(UPat.var("d"),), name="x"),
+          lambda x, d: d.cast(dtypes.float32).alu(x.op).cast(x.dtype),
+        ),
+      ]
   # rewrite SQRT to xpow 0.5
-  if Ops.SQRT not in ops or force_transcendental: pat.append((UPat(Ops.SQRT, src=UPat.var("d")), lambda d: xpow(d, d.const_like(0.5))))
+  if Ops.SQRT not in ops or force_transcendental:
+    pat.append((UPat(Ops.SQRT, src=UPat.var("d")), lambda d: xpow(d, d.const_like(0.5))))
   return PatternMatcher(pat)

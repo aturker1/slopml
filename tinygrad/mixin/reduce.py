@@ -9,14 +9,15 @@ class ReduceMixin(MovementMixin):
   def _rop(self, op: Ops, axis: tuple[int, ...]) -> Self:
     raise NotImplementedError
 
-  def _reduce(self, op:Ops, axis:int|Sequence[int]|None=None, keepdim=False) -> Self:
+  def _reduce(self, op: Ops, axis: int | Sequence[int] | None = None, keepdim=False) -> Self:
     self = self.cast(self.commit_dtype())
     axis = tuple(self._resolve_dim(x) for x in (range(self.ndim) if axis is None else make_tuple(axis, 1)))
-    if self.ndim == 0: axis = ()
+    if self.ndim == 0:
+      axis = ()
     ret = self._rop(op, axis)
-    return ret.reshape(tuple(1 if i in axis else s for i,s in enumerate(self.shape))) if keepdim else ret
+    return ret.reshape(tuple(1 if i in axis else s for i, s in enumerate(self.shape))) if keepdim else ret
 
-  def sum(self, axis:int|Sequence[int]|None=None, keepdim=False, dtype:DTypeLike|None=None) -> Self:
+  def sum(self, axis: int | Sequence[int] | None = None, keepdim=False, dtype: DTypeLike | None = None) -> Self:
     """
     Returns the sum of the elements of the tensor along the specified axis or axes.
 
@@ -43,7 +44,7 @@ class ReduceMixin(MovementMixin):
     ret = self.cast(sum_acc_dtype(self.commit_dtype()) if dtype is None else dtype)._reduce(Ops.ADD, axis, keepdim)
     return ret.cast(self.dtype) if dtype is None and self.dtype in (dtypes.float16, dtypes.bfloat16, *dtypes.fp8s) else ret
 
-  def prod(self, axis:int|Sequence[int]|None=None, keepdim=False, dtype:DTypeLike|None=None) -> Self:
+  def prod(self, axis: int | Sequence[int] | None = None, keepdim=False, dtype: DTypeLike | None = None) -> Self:
     """
     Returns the product of the elements of the tensor along the specified axis or axes.
 
@@ -69,7 +70,7 @@ class ReduceMixin(MovementMixin):
     """
     return self.cast(dtype if dtype is not None else self.dtype)._reduce(Ops.MUL, axis, keepdim)
 
-  def max(self, axis:int|Sequence[int]|None=None, keepdim=False) -> Self:
+  def max(self, axis: int | Sequence[int] | None = None, keepdim=False) -> Self:
     """
     Returns the maximum value of the tensor along the specified axis or axes.
 
@@ -92,7 +93,7 @@ class ReduceMixin(MovementMixin):
     """
     return self._reduce(Ops.MAX, axis, keepdim)
 
-  def any(self, axis:int|Sequence[int]|None=None, keepdim=False) -> Self:
+  def any(self, axis: int | Sequence[int] | None = None, keepdim=False) -> Self:
     """
     Tests if any element evaluates to `True` along the specified axis or axes.
 
@@ -114,7 +115,7 @@ class ReduceMixin(MovementMixin):
     """
     return self.bool().max(axis, keepdim)
 
-  def all(self, axis:int|Sequence[int]|None=None, keepdim=False) -> Self:
+  def all(self, axis: int | Sequence[int] | None = None, keepdim=False) -> Self:
     """
     Tests if all element evaluates to `True` along the specified axis or axes.
 

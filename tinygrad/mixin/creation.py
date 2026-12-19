@@ -6,14 +6,17 @@ from tinygrad.mixin.movement import MovementMixin
 if TYPE_CHECKING:
   from tinygrad.uop.ops import sint, UOp
 
+
 class CreationMixin(MovementMixin):
   @staticmethod
-  def const(b, dtype=None): raise NotImplementedError
+  def const(b, dtype=None):
+    raise NotImplementedError
 
-  def const_like(self, b: ConstType, dtype:DType|None=None) -> Self: return self._wrap_uop(self._uop.const_like(b, dtype))
+  def const_like(self, b: ConstType, dtype: DType | None = None) -> Self:
+    return self._wrap_uop(self._uop.const_like(b, dtype))
 
   @classmethod
-  def empty(cls, *shape, device:str|tuple[str, ...]|None=None, dtype:DTypeLike|None=None, axis:int|None=None) -> Self:
+  def empty(cls, *shape, device: str | tuple[str, ...] | None = None, dtype: DTypeLike | None = None, axis: int | None = None) -> Self:
     """
     Creates an empty tensor with the given shape.
 
@@ -26,19 +29,22 @@ class CreationMixin(MovementMixin):
     ```
     """
     from tinygrad.uop.ops import UOp
+
     dt = to_dtype(dtype) if dtype is not None else dtypes.default_float
-    if dt in dtypes.weaks: raise RuntimeError(f"cannot create storage for weak dtype {dt}")
+    if dt in dtypes.weaks:
+      raise RuntimeError(f"cannot create storage for weak dtype {dt}")
     new_shape = argfix(*shape)
     dev = canonicalize_device(device)
     if axis is not None and isinstance(dev, tuple):
       axis = range(max(1, len(new_shape)))[axis]
       if new_shape:
-        if new_shape[axis] % len(dev) != 0: raise RuntimeError(f"can't split {new_shape} on axis {axis} over {dev}")
-        local = tuple(s//len(dev) if i == axis else s for i,s in enumerate(new_shape))
+        if new_shape[axis] % len(dev) != 0:
+          raise RuntimeError(f"can't split {new_shape} on axis {axis} over {dev}")
+        local = tuple(s // len(dev) if i == axis else s for i, s in enumerate(new_shape))
         return cls._wrap_uop(cls.empty(*local, device=dev, dtype=dt)._uop.unshard(axis))
     return cls._wrap_uop(UOp.alloc(new_shape, dt, device=dev, bind_on_realize=True))
 
-  def empty_like(self, dtype: DTypeLike|None=None, device: str|tuple[str, ...]|None=None) -> Self:
+  def empty_like(self, dtype: DTypeLike | None = None, device: str | tuple[str, ...] | None = None) -> Self:
     """
     Creates an empty tensor with the same shape as `self`.
     If `dtype` is not specified, the dtype of `self` is used.
@@ -46,7 +52,7 @@ class CreationMixin(MovementMixin):
     return self._wrap_uop(self._uop.empty_like(dtype, device))
 
   @classmethod
-  def invalids(cls, *shape, device:str|tuple[str, ...]|None=None, dtype:DTypeLike|None=None) -> Self:
+  def invalids(cls, *shape, device: str | tuple[str, ...] | None = None, dtype: DTypeLike | None = None) -> Self:
     """
     Creates a tensor with the given shape, filled with Invalid.
 
@@ -57,8 +63,15 @@ class CreationMixin(MovementMixin):
     return cls.full(argfix(*shape), Invalid, dtype=dtype, device=device)
 
   @classmethod
-  def full(cls, shape:'tuple[sint, ...]', fill_value:'ConstType|UOp', dtype:DTypeLike|None=None,
-           device:str|tuple[str, ...]|None=None, buffer=True, axis:int|None=None) -> Self:
+  def full(
+    cls,
+    shape: "tuple[sint, ...]",
+    fill_value: "ConstType|UOp",
+    dtype: DTypeLike | None = None,
+    device: str | tuple[str, ...] | None = None,
+    buffer=True,
+    axis: int | None = None,
+  ) -> Self:
     """
     Creates a tensor with the given shape, filled with the given value.
 
@@ -76,16 +89,21 @@ class CreationMixin(MovementMixin):
     # TODO: enable this check
     # if not buffer: assert device is None, "buffer=False does not support device specification"
     from tinygrad.uop.ops import UOp
-    if axis is not None and (isinstance(fill_value, UOp) or not buffer): raise RuntimeError("axis requires a scalar fill value and buffer=True")
+
+    if axis is not None and (isinstance(fill_value, UOp) or not buffer):
+      raise RuntimeError("axis requires a scalar fill value and buffer=True")
     new_shape = argfix(shape)
     dt = to_dtype(dtype) if dtype is not None else fill_value.dtype if isinstance(fill_value, UOp) else dtypes.from_py(fill_value)
     val = cls.const(fill_value, dt).expand(new_shape)
-    if not buffer: return val
-    if axis is not None: ret = cls.empty(new_shape, device=device, dtype=val.commit_dtype() if dt in dtypes.weaks else dt, axis=axis)
-    else: ret = val.empty_like(None if dt in dtypes.weaks else dt, device)
+    if not buffer:
+      return val
+    if axis is not None:
+      ret = cls.empty(new_shape, device=device, dtype=val.commit_dtype() if dt in dtypes.weaks else dt, axis=axis)
+    else:
+      ret = val.empty_like(None if dt in dtypes.weaks else dt, device)
     return cls._wrap_uop(ret._uop.after(ret._uop.store(val._uop)))
 
-  def full_like(self, fill_value:ConstType, dtype:DTypeLike|None=None, device:str|tuple[str, ...]|None=None, buffer=True) -> Self:
+  def full_like(self, fill_value: ConstType, dtype: DTypeLike | None = None, device: str | tuple[str, ...] | None = None, buffer=True) -> Self:
     """
     Creates a tensor with the same shape as `self`, filled with the given value.
     If `dtype` is not specified, the dtype of `self` is used.
@@ -99,7 +117,8 @@ class CreationMixin(MovementMixin):
     ```
     """
     if isinstance(self.device, tuple) and buffer:
-      if device is not None: raise RuntimeError("cannot specify `device` on `*_like` of a multi device tensor")
+      if device is not None:
+        raise RuntimeError("cannot specify `device` on `*_like` of a multi device tensor")
       return self.full(self.shape, fill_value, dtype=dtype or self.dtype, device=self.device, axis=self._uop.axis)
     return self.full(self.shape, fill_value, dtype=dtype or self.dtype, device=self.device if device is None else device, buffer=buffer)
 

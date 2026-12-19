@@ -5,6 +5,7 @@ from tinygrad.dtype import dtypes
 from tinygrad.helpers import prod, make_tuple, flatten, USE_ATOMICS, TRAINING, to_tuple
 from tinygrad.nn import optim, state, datasets  # noqa: F401
 
+
 class BatchNorm:
   """
   Applies Batch Normalization over a 2D or 3D input.
@@ -29,38 +30,47 @@ class BatchNorm:
   print(t.mean().item(), t.std().item())
   ```
   """
-  def __init__(self, sz:int, eps=1e-5, affine=True, track_running_stats=True, momentum=0.1):
+
+  def __init__(self, sz: int, eps=1e-5, affine=True, track_running_stats=True, momentum=0.1):
     self.eps, self.track_running_stats, self.momentum = eps, track_running_stats, momentum
 
-    self.weight: Tensor|None = Tensor.ones(sz) if affine else None
-    self.bias: Tensor|None = Tensor.zeros(sz) if affine else None
+    self.weight: Tensor | None = Tensor.ones(sz) if affine else None
+    self.bias: Tensor | None = Tensor.zeros(sz) if affine else None
 
-    self.num_batches_tracked = Tensor.zeros(dtype='long').is_param_(False)
-    if track_running_stats: self.running_mean, self.running_var = Tensor.zeros(sz).is_param_(False), Tensor.ones(sz).is_param_(False)
+    self.num_batches_tracked = Tensor.zeros(dtype="long").is_param_(False)
+    if track_running_stats:
+      self.running_mean, self.running_var = Tensor.zeros(sz).is_param_(False), Tensor.ones(sz).is_param_(False)
 
-  def calc_stats(self, x:Tensor) -> tuple[Tensor, Tensor]:
-    shape_mask: list[int] = [1, -1, *([1]*(x.ndim-2))]
-    if self.track_running_stats and not TRAINING: return self.running_mean, self.running_var.reshape(shape=shape_mask)
+  def calc_stats(self, x: Tensor) -> tuple[Tensor, Tensor]:
+    shape_mask: list[int] = [1, -1, *([1] * (x.ndim - 2))]
+    if self.track_running_stats and not TRAINING:
+      return self.running_mean, self.running_var.reshape(shape=shape_mask)
     # This requires two full memory accesses to x
     # https://github.com/pytorch/pytorch/blob/c618dc13d2aa23625cb0d7ada694137532a4fa33/aten/src/ATen/native/cuda/Normalization.cuh
     # There's "online" algorithms that fix this, like https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Welford's_Online_algorithm
-    batch_mean = x.mean(axis=(reduce_axes:=tuple(x for x in range(x.ndim) if x != 1)))
-    y = (x - batch_mean.detach().reshape(shape=shape_mask))  # d(var)/d(mean) = 0
-    batch_var = (y*y).mean(axis=reduce_axes)
+    batch_mean = x.mean(axis=(reduce_axes := tuple(x for x in range(x.ndim) if x != 1)))
+    y = x - batch_mean.detach().reshape(shape=shape_mask)  # d(var)/d(mean) = 0
+    batch_var = (y * y).mean(axis=reduce_axes)
     return batch_mean, batch_var
 
-  def __call__(self, x:Tensor) -> Tensor:
+  def __call__(self, x: Tensor) -> Tensor:
     batch_mean, batch_var = self.calc_stats(x)
     # NOTE: wow, this is done all throughout training in most PyTorch models
     if self.track_running_stats and TRAINING:
-      self.running_mean.assign(((1-self.momentum) * self.running_mean + self.momentum * batch_mean.detach()).cast(self.running_mean.dtype))
-      self.running_var.assign(((1-self.momentum) * self.running_var + self.momentum * x.numel()/(x.numel()-x.shape[1]) * batch_var.detach())
-                              .cast(self.running_var.dtype))
+      self.running_mean.assign(((1 - self.momentum) * self.running_mean + self.momentum * batch_mean.detach()).cast(self.running_mean.dtype))
+      self.running_var.assign(
+        ((1 - self.momentum) * self.running_var + self.momentum * x.numel() / (x.numel() - x.shape[1]) * batch_var.detach()).cast(
+          self.running_var.dtype
+        )
+      )
       self.num_batches_tracked += 1
     return x.batchnorm(self.weight, self.bias, batch_mean, batch_var.add(self.eps).rsqrt())
+
+
 BatchNorm2d = BatchNorm3d = BatchNorm
 
-def Conv1d(in_channels:int, out_channels:int, kernel_size:int, stride=1, padding:int|str=0, dilation=1, groups=1, bias=True) -> Conv2d:
+
+def Conv1d(in_channels: int, out_channels: int, kernel_size: int, stride=1, padding: int | str = 0, dilation=1, groups=1, bias=True) -> Conv2d:
   """
   Applies a 1D convolution over an input signal composed of several input planes.
 
@@ -78,6 +88,7 @@ def Conv1d(in_channels:int, out_channels:int, kernel_size:int, stride=1, padding
   """
   return Conv2d(in_channels, out_channels, (kernel_size,), stride, padding, dilation, groups, bias)
 
+
 class Conv2d:
   """
   Applies a 2D convolution over an input signal composed of several input planes.
@@ -94,23 +105,40 @@ class Conv2d:
   print(t.numpy())
   ```
   """
-  def __init__(self, in_channels:int, out_channels:int, kernel_size:int|tuple[int, ...], stride=1, padding:int|tuple[int, ...]|str=0,
-               dilation=1, groups=1, bias=True):
+
+  def __init__(
+    self,
+    in_channels: int,
+    out_channels: int,
+    kernel_size: int | tuple[int, ...],
+    stride=1,
+    padding: int | tuple[int, ...] | str = 0,
+    dilation=1,
+    groups=1,
+    bias=True,
+  ):
     self.kernel_size = make_tuple(kernel_size, 2)
     if isinstance(padding, str):
-      if padding.lower() != 'same': raise ValueError(f"Invalid padding string {padding!r}, only 'same' is supported")
-      if any(s != 1 for s in make_tuple(stride, 1)): raise ValueError("padding='same' is not supported for strided convolutions")
-      pad = [(d*(k-1)//2, d*(k-1) - d*(k-1)//2) for d,k in zip(make_tuple(dilation, len(self.kernel_size))[::-1], self.kernel_size[::-1])]
+      if padding.lower() != "same":
+        raise ValueError(f"Invalid padding string {padding!r}, only 'same' is supported")
+      if any(s != 1 for s in make_tuple(stride, 1)):
+        raise ValueError("padding='same' is not supported for strided convolutions")
+      pad = [
+        (d * (k - 1) // 2, d * (k - 1) - d * (k - 1) // 2) for d, k in zip(make_tuple(dilation, len(self.kernel_size))[::-1], self.kernel_size[::-1])
+      ]
       padding = tuple(flatten(pad))
     self.stride, self.dilation, self.groups, self.padding = stride, dilation, groups, padding
     scale = 1 / math.sqrt(in_channels * prod(self.kernel_size))
-    self.weight = Tensor.uniform(out_channels, in_channels//groups, *self.kernel_size, low=-scale, high=scale)
-    self.bias: Tensor|None = Tensor.uniform(out_channels, low=-scale, high=scale) if bias else None
+    self.weight = Tensor.uniform(out_channels, in_channels // groups, *self.kernel_size, low=-scale, high=scale)
+    self.bias: Tensor | None = Tensor.uniform(out_channels, low=-scale, high=scale) if bias else None
 
-  def __call__(self, x:Tensor) -> Tensor: return x.conv2d(self.weight, self.bias, self.groups, self.stride, self.dilation, self.padding)
+  def __call__(self, x: Tensor) -> Tensor:
+    return x.conv2d(self.weight, self.bias, self.groups, self.stride, self.dilation, self.padding)
 
-def ConvTranspose1d(in_channels:int, out_channels:int, kernel_size:int, stride=1, padding=0, output_padding=0, dilation=1,
-                      groups=1, bias=True) -> ConvTranspose2d:
+
+def ConvTranspose1d(
+  in_channels: int, out_channels: int, kernel_size: int, stride=1, padding=0, output_padding=0, dilation=1, groups=1, bias=True
+) -> ConvTranspose2d:
   """
   Applies a 1D transposed convolution operator over an input signal composed of several input planes.
 
@@ -128,6 +156,7 @@ def ConvTranspose1d(in_channels:int, out_channels:int, kernel_size:int, stride=1
   """
   return ConvTranspose2d(in_channels, out_channels, (kernel_size,), stride, padding, output_padding, dilation, groups, bias)
 
+
 class ConvTranspose2d(Conv2d):
   """
   Applies a 2D transposed convolution operator over an input image.
@@ -144,15 +173,27 @@ class ConvTranspose2d(Conv2d):
   print(t.numpy())
   ```
   """
-  def __init__(self, in_channels:int, out_channels:int, kernel_size:int|tuple[int, ...], stride=1, padding=0, output_padding=0,
-                dilation=1, groups=1, bias=True):
+
+  def __init__(
+    self,
+    in_channels: int,
+    out_channels: int,
+    kernel_size: int | tuple[int, ...],
+    stride=1,
+    padding=0,
+    output_padding=0,
+    dilation=1,
+    groups=1,
+    bias=True,
+  ):
     super().__init__(in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias)
     scale = 1 / math.sqrt(in_channels * prod(self.kernel_size))
-    self.weight = Tensor.uniform(in_channels, out_channels//groups, *self.kernel_size, low=-scale, high=scale)
+    self.weight = Tensor.uniform(in_channels, out_channels // groups, *self.kernel_size, low=-scale, high=scale)
     self.output_padding = output_padding
 
-  def __call__(self, x:Tensor) -> Tensor:
+  def __call__(self, x: Tensor) -> Tensor:
     return x.conv_transpose2d(self.weight, self.bias, self.groups, self.stride, self.dilation, self.padding, self.output_padding)
+
 
 class Linear:
   """
@@ -170,12 +211,15 @@ class Linear:
   print(t.numpy())
   ```
   """
-  def __init__(self, in_features:int, out_features:int, bias=True):
+
+  def __init__(self, in_features: int, out_features: int, bias=True):
     bound = 1 / math.sqrt(in_features)
     self.weight = Tensor.uniform(out_features, in_features, low=-bound, high=bound)
     self.bias = Tensor.uniform(out_features, low=-bound, high=bound) if bias else None
 
-  def __call__(self, x:Tensor) -> Tensor: return x.linear(self.weight.transpose(), self.bias)
+  def __call__(self, x: Tensor) -> Tensor:
+    return x.linear(self.weight.transpose(), self.bias)
+
 
 class GroupNorm:
   """
@@ -193,19 +237,22 @@ class GroupNorm:
   print(t.mean().item(), t.std().item())
   ```
   """
-  def __init__(self, num_groups:int, num_channels:int, eps=1e-5, affine=True):
-    self.num_groups, self.num_channels, self.eps = num_groups, num_channels, eps
-    self.weight: Tensor|None = Tensor.ones(num_channels) if affine else None
-    self.bias: Tensor|None = Tensor.zeros(num_channels) if affine else None
 
-  def __call__(self, x:Tensor) -> Tensor:
+  def __init__(self, num_groups: int, num_channels: int, eps=1e-5, affine=True):
+    self.num_groups, self.num_channels, self.eps = num_groups, num_channels, eps
+    self.weight: Tensor | None = Tensor.ones(num_channels) if affine else None
+    self.bias: Tensor | None = Tensor.zeros(num_channels) if affine else None
+
+  def __call__(self, x: Tensor) -> Tensor:
     # reshape for layernorm to work as group norm
     # subtract mean and divide stddev
     x = x.reshape(x.shape[0], self.num_groups, -1).layernorm(eps=self.eps).reshape(x.shape)
 
-    if self.weight is None or self.bias is None: return x
+    if self.weight is None or self.bias is None:
+      return x
     # elementwise_affine on channels
-    return x * self.weight.reshape(1, -1, *[1] * (x.ndim-2)) + self.bias.reshape(1, -1, *[1] * (x.ndim-2))
+    return x * self.weight.reshape(1, -1, *[1] * (x.ndim - 2)) + self.bias.reshape(1, -1, *[1] * (x.ndim - 2))
+
 
 class InstanceNorm:
   """
@@ -223,15 +270,18 @@ class InstanceNorm:
   print(t.mean().item(), t.std().item())
   ```
   """
-  def __init__(self, num_features:int, eps:float=1e-5, affine:bool=True):
-    self.num_features, self.eps = num_features, eps
-    self.weight: Tensor|None = Tensor.ones(num_features) if affine else None
-    self.bias: Tensor|None = Tensor.zeros(num_features) if affine else None
 
-  def __call__(self, x:Tensor) -> Tensor:
+  def __init__(self, num_features: int, eps: float = 1e-5, affine: bool = True):
+    self.num_features, self.eps = num_features, eps
+    self.weight: Tensor | None = Tensor.ones(num_features) if affine else None
+    self.bias: Tensor | None = Tensor.zeros(num_features) if affine else None
+
+  def __call__(self, x: Tensor) -> Tensor:
     x = x.reshape(x.shape[0], self.num_features, -1).layernorm(eps=self.eps).reshape(x.shape)
-    if self.weight is None or self.bias is None: return x
-    return x * self.weight.reshape(1, -1, *[1] * (x.ndim-2)) + self.bias.reshape(1, -1, *[1] * (x.ndim-2))
+    if self.weight is None or self.bias is None:
+      return x
+    return x * self.weight.reshape(1, -1, *[1] * (x.ndim - 2)) + self.bias.reshape(1, -1, *[1] * (x.ndim - 2))
+
 
 class LayerNorm:
   """
@@ -249,17 +299,20 @@ class LayerNorm:
   print(t.mean().item(), t.std().item())
   ```
   """
-  def __init__(self, normalized_shape:int|tuple[int, ...], eps:float=1e-5, elementwise_affine:bool=True):
-    self.normalized_shape: tuple[int, ...] = make_tuple(normalized_shape, 1)
-    self.axis, self.eps = tuple(-1-i for i in range(len(self.normalized_shape))), eps
-    self.weight: Tensor|None = Tensor.ones(*self.normalized_shape) if elementwise_affine else None
-    self.bias: Tensor|None = Tensor.zeros(*self.normalized_shape) if elementwise_affine else None
 
-  def __call__(self, x:Tensor) -> Tensor:
-    assert self.normalized_shape == x.shape[-len(self.normalized_shape):], f"last dimensions of {x.shape} must match {self.normalized_shape}"
+  def __init__(self, normalized_shape: int | tuple[int, ...], eps: float = 1e-5, elementwise_affine: bool = True):
+    self.normalized_shape: tuple[int, ...] = make_tuple(normalized_shape, 1)
+    self.axis, self.eps = tuple(-1 - i for i in range(len(self.normalized_shape))), eps
+    self.weight: Tensor | None = Tensor.ones(*self.normalized_shape) if elementwise_affine else None
+    self.bias: Tensor | None = Tensor.zeros(*self.normalized_shape) if elementwise_affine else None
+
+  def __call__(self, x: Tensor) -> Tensor:
+    assert self.normalized_shape == x.shape[-len(self.normalized_shape) :], f"last dimensions of {x.shape} must match {self.normalized_shape}"
     x = x.layernorm(eps=self.eps, axis=self.axis)
-    if self.weight is None or self.bias is None: return x
+    if self.weight is None or self.bias is None:
+      return x
     return x * self.weight + self.bias
+
 
 class LayerNorm2d(LayerNorm):
   """
@@ -277,7 +330,10 @@ class LayerNorm2d(LayerNorm):
   print(t.mean().item(), t.std().item())
   ```
   """
-  def __call__(self, x: Tensor) -> Tensor: return super().__call__(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+
+  def __call__(self, x: Tensor) -> Tensor:
+    return super().__call__(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
+
 
 class RMSNorm:
   """
@@ -294,17 +350,21 @@ class RMSNorm:
   print(norm(t).numpy())
   ```
   """
-  def __init__(self, dim:int, eps=1e-6, elementwise_affine=True):
+
+  def __init__(self, dim: int, eps=1e-6, elementwise_affine=True):
     self.eps = eps
     self.weight = Tensor.ones(dim) if elementwise_affine else None
 
-  def __call__(self, x:Tensor) -> Tensor:
+  def __call__(self, x: Tensor) -> Tensor:
     ret = x.float().rmsnorm(eps=self.eps)
     return (ret if self.weight is None else ret * self.weight).cast(x.dtype)
 
+
 from tinygrad.uop.ops import UOp, KernelInfo, Ops, AxisType
-def _embedding_bwd(grad_emb:UOp, call:UOp) -> tuple:
-  weight, idx = (a for a in call.src[1:] if (b:=a.unsharded_base).op is not Ops.ALLOC or b.arg.bind_on_realize)
+
+
+def _embedding_bwd(grad_emb: UOp, call: UOp) -> tuple:
+  weight, idx = (a for a in call.src[1:] if (b := a.unsharded_base).op is not Ops.ALLOC or b.arg.bind_on_realize)
   is_vocab_sharded = isinstance(weight.device, tuple) and weight.axis == 0
   # for multi-device: replicate grad_emb and idx on all devices
   if isinstance(weight.device, tuple):
@@ -322,7 +382,7 @@ def _embedding_bwd(grad_emb:UOp, call:UOp) -> tuple:
   device = to_tuple(call.device)[0].split(":")[0]
 
   # this is the real atomic kernel
-  def _embedding_bwd_kernel(grad_weight:UOp, grad_emb:UOp, idx:UOp) -> UOp:
+  def _embedding_bwd_kernel(grad_weight: UOp, grad_emb: UOp, idx: UOp) -> UOp:
     idx_flat, grad_emb_flat = idx.flatten(), grad_emb.reshape((idx.numel(), grad_weight.shape[-1]))
 
     embed_size = grad_weight.shape[-1]
@@ -334,23 +394,26 @@ def _embedding_bwd(grad_emb:UOp, call:UOp) -> tuple:
     j = j_outer * BLOCK_J + j_inner
     # mask padded embed
     j_ok = j < embed_size
-    j_idx = j.clip(0, embed_size-1)
+    j_idx = j.clip(0, embed_size - 1)
 
     if is_vocab_sharded:
       # each device owns [offset, offset+local_vocab_size) of the global vocabulary
       dnum = UOp.range(ndev, 0, AxisType.DEVICE)
       offset = dnum * local_vocab_size
       global_token_id = idx_flat[i].cast(dtypes.weakint)
-      local_token_id = (global_token_id - offset).clip(0, grad_weight.shape[0]-1)
+      local_token_id = (global_token_id - offset).clip(0, grad_weight.shape[0] - 1)
       in_range = (global_token_id >= offset) & (global_token_id < (offset + local_vocab_size)) & j_ok
       grad_val = in_range.where(grad_emb_flat[i, j_idx].load().cast(dtypes.float), 0.0)
     else:
-      local_token_id = idx_flat[i].clip(0, grad_weight.shape[0]-1).cast(dtypes.weakint)
+      local_token_id = idx_flat[i].clip(0, grad_weight.shape[0] - 1).cast(dtypes.weakint)
       grad_val = j_ok.where(grad_emb_flat[i, j_idx].load().cast(dtypes.float), 0.0)
     # atomic scatter-add: grad_weight[token_id, j] += grad_emb_flat[i, j]
-    if device in ("CPU", "NULL"): atomic_arg = "__atomic_fetch_add({0}, {1}, __ATOMIC_RELAXED);"
-    elif device == "AMD": atomic_arg = "__hip_atomic_fetch_add({0}, {1}, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);"
-    else: raise NotImplementedError(f"no atomics for device {device}")
+    if device in ("CPU", "NULL"):
+      atomic_arg = "__atomic_fetch_add({0}, {1}, __ATOMIC_RELAXED);"
+    elif device == "AMD":
+      atomic_arg = "__hip_atomic_fetch_add({0}, {1}, __ATOMIC_RELAXED, __HIP_MEMORY_SCOPE_AGENT);"
+    else:
+      raise NotImplementedError(f"no atomics for device {device}")
     atomic = UOp.native(atomic_arg, fmt=True).call(grad_weight.index(local_token_id, j_idx), grad_val)
     return grad_weight.flatten().after(atomic.end(i, j_outer, j_inner)).sink(arg=KernelInfo(name="embedding_bwd", opts_to_apply=()))
 
@@ -358,13 +421,16 @@ def _embedding_bwd(grad_emb:UOp, call:UOp) -> tuple:
 
   return (grad_weight_uop.cast(weight.dtype), None)
 
-def _embedding_fwd(weight:Tensor, idx:Tensor) -> Tensor:
+
+def _embedding_fwd(weight: Tensor, idx: Tensor) -> Tensor:
   arange = Tensor.arange(weight.shape[0])
   return (arange == idx.unsqueeze(-1)).unsqueeze(-1).where(weight, 0).sum(-2, dtype=weight.dtype)
+
 
 @functools.cache
 def _embedding_fwd_fxn(wp, ip, device):
   return _embedding_fwd(Tensor(wp, device=device), Tensor(ip, device=device))
+
 
 class Embedding:
   """
@@ -377,15 +443,18 @@ class Embedding:
   print(emb(Tensor([1, 2, 3, 1])).numpy())
   ```
   """
-  def __init__(self, vocab_size:int, embed_size:int):
+
+  def __init__(self, vocab_size: int, embed_size: int):
     self.weight = Tensor.glorot_uniform(vocab_size, embed_size)
 
-  def __call__(self, idx:Tensor) -> Tensor:
-    if not dtypes.is_int(idx.dtype): raise TypeError(f"Expected integer dtype for index in embedding, got {idx.dtype}")
+  def __call__(self, idx: Tensor) -> Tensor:
+    if not dtypes.is_int(idx.dtype):
+      raise TypeError(f"Expected integer dtype for index in embedding, got {idx.dtype}")
     if USE_ATOMICS:
       fxn = _embedding_fwd_fxn(self.weight.as_param(0).uop, idx.as_param(1).uop, self.weight.device)
       return Tensor.call(self.weight, idx, fxn=fxn, grad_fxn=_embedding_bwd)
     return _embedding_fwd(self.weight, idx)
+
 
 class LSTMCell:
   """
@@ -396,15 +465,17 @@ class LSTMCell:
     hidden_size: The number of features in the hidden state `h`
     bias: If ``False``, then the layer does not use bias weights `b_ih` and `b_hh`
   """
-  def __init__(self, input_size:int, hidden_size:int, bias:bool=True):
-    stdv = 1.0 / math.sqrt(hidden_size)
-    self.weight_ih = Tensor.uniform(hidden_size*4, input_size, low=-stdv, high=stdv)
-    self.weight_hh = Tensor.uniform(hidden_size*4, hidden_size, low=-stdv, high=stdv)
-    self.bias_ih: Tensor|None = Tensor.zeros(hidden_size*4) if bias else None
-    self.bias_hh: Tensor|None = Tensor.zeros(hidden_size*4) if bias else None
 
-  def __call__(self, x:Tensor, hc:tuple[Tensor, Tensor]|None=None) -> tuple[Tensor, Tensor]:
-    if hc is None: hc = (Tensor.zeros(x.size(0), self.weight_hh.size(1), dtype=x.dtype, buffer=False),)*2
+  def __init__(self, input_size: int, hidden_size: int, bias: bool = True):
+    stdv = 1.0 / math.sqrt(hidden_size)
+    self.weight_ih = Tensor.uniform(hidden_size * 4, input_size, low=-stdv, high=stdv)
+    self.weight_hh = Tensor.uniform(hidden_size * 4, hidden_size, low=-stdv, high=stdv)
+    self.bias_ih: Tensor | None = Tensor.zeros(hidden_size * 4) if bias else None
+    self.bias_hh: Tensor | None = Tensor.zeros(hidden_size * 4) if bias else None
+
+  def __call__(self, x: Tensor, hc: tuple[Tensor, Tensor] | None = None) -> tuple[Tensor, Tensor]:
+    if hc is None:
+      hc = (Tensor.zeros(x.size(0), self.weight_hh.size(1), dtype=x.dtype, buffer=False),) * 2
     gates = x.linear(self.weight_ih.T, self.bias_ih) + hc[0].linear(self.weight_hh.T, self.bias_hh)
     i, f, g, o = gates.chunk(4, dim=1)
     i, f, g, o = i.sigmoid(), f.sigmoid(), g.tanh(), o.sigmoid()

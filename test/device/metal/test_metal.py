@@ -4,9 +4,12 @@ from tinygrad import Tensor
 from tinygrad.device import Device, Buffer, BufferSpec
 from tinygrad.renderer import CompileError
 from tinygrad.helpers import Context
-if Device.DEFAULT=="METAL":
+
+if Device.DEFAULT == "METAL":
   from tinygrad.runtime.ops_metal import MetalAllocator, MetalCompiler
-@unittest.skipIf(Device.DEFAULT!="METAL", "Metal support required")
+
+
+@unittest.skipIf(Device.DEFAULT != "METAL", "Metal support required")
 class TestMetal(unittest.TestCase):
   def test_alloc_oom(self):
     device = Device["METAL"]
@@ -51,25 +54,25 @@ kernel void r_5(device int* data0, const device int* data1, uint3 gid [[threadgr
 }
 """)
     with self.assertRaises(RuntimeError):
-      compiled = compiled[:40] # corrupt the compiled program
+      compiled = compiled[:40]  # corrupt the compiled program
       device.pipeline(compiled, "r_5")
 
   def test_cyclic_gc_keeps_cached_storage(self):
-    device = Device['METAL']
+    device = Device["METAL"]
     device.synchronize()
     gc.collect()
     allocator = MetalAllocator(device)
     with Context(LRU=1):
       # Like an LRU hit, storage predates its new Buffer and can be finalized first by cyclic GC.
       storage = allocator.alloc(4096)
-      with patch.object(allocator, 'alloc', return_value=storage):
-        buf = Buffer('METAL', 4096, allocator=allocator, preallocate=True)
+      with patch.object(allocator, "alloc", return_value=storage):
+        buf = Buffer("METAL", 4096, allocator=allocator, preallocate=True)
       del storage
       holder = [buf]
       holder.append(holder)
       try:
         # Intercept release so a failing test doesn't leave a freed native resource in the allocator cache.
-        with patch.object(type(buf.meta), 'release', autospec=True) as release:
+        with patch.object(type(buf.meta), "release", autospec=True) as release:
           del buf, holder
           gc.collect()
           release.assert_not_called()
@@ -88,11 +91,11 @@ kernel void r_5(device int* data0, const device int* data1, uint3 gid [[threadgr
 
   def test_free(self):
     size = 2**16
-    device = Device['METAL']
-    device.synchronize() # the device's timeline buffer is allocated on first use
+    device = Device["METAL"]
+    device.synchronize()  # the device's timeline buffer is allocated on first use
     before = device.sysdevice.currentAllocatedSize()
 
     buf = device.allocator.alloc(size, BufferSpec(nolru=True))
-    self.assertEqual(curr:=device.sysdevice.currentAllocatedSize(), before+size, msg=f"{curr=} - {before=}")
+    self.assertEqual(curr := device.sysdevice.currentAllocatedSize(), before + size, msg=f"{curr=} - {before=}")
     device.allocator.free(buf, size, BufferSpec(nolru=True))
-    self.assertEqual(curr:=device.sysdevice.currentAllocatedSize(), before, msg=f"{curr=} - {before=}")
+    self.assertEqual(curr := device.sysdevice.currentAllocatedSize(), before, msg=f"{curr=} - {before=}")

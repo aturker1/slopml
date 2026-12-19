@@ -4,98 +4,122 @@ import ctypes
 from typing import Literal, TypeAlias
 from tinygrad.runtime.support.c import _IO, _IOW, _IOR, _IOWR
 from tinygrad.runtime.support import c
-dll = c.DLL('libc', 'c', use_errno=True)
+
+dll = c.DLL("libc", "c", use_errno=True)
 off_t: TypeAlias = ctypes.c_int64
 mode_t: TypeAlias = ctypes.c_uint32
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_uint32)
-def memfd_create(__name:c.POINTER[ctypes.c_char], __flags:int) -> int: ...
+def memfd_create(__name: c.POINTER[ctypes.c_char], __flags: int) -> int: ...
+
+
 size_t: TypeAlias = ctypes.c_uint64
+
+
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_uint32)
-def mlock2(__addr:ctypes.c_void_p, __length:size_t, __flags:int) -> int: ...
+def mlock2(__addr: ctypes.c_void_p, __length: size_t, __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32)
-def pkey_alloc(__flags:int, __access_rights:int) -> int: ...
+def pkey_alloc(__flags: int, __access_rights: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)
-def pkey_set(__key:int, __access_rights:int) -> int: ...
+def pkey_set(__key: int, __access_rights: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def pkey_get(__key:int) -> int: ...
+def pkey_get(__key: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def pkey_free(__key:int) -> int: ...
+def pkey_free(__key: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32, ctypes.c_int32)
-def pkey_mprotect(__addr:ctypes.c_void_p, __len:size_t, __prot:int, __pkey:int) -> int: ...
+def pkey_mprotect(__addr: ctypes.c_void_p, __len: size_t, __prot: int, __pkey: int) -> int: ...
+
+
 __off_t: TypeAlias = ctypes.c_int64
+
+
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, size_t, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def mmap(__addr:ctypes.c_void_p, __len:size_t, __prot:int, __flags:int, __fd:int, __offset:ctypes.c_int64) -> ctypes.c_void_p: ...
+def mmap(__addr: ctypes.c_void_p, __len: size_t, __prot: int, __flags: int, __fd: int, __offset: ctypes.c_int64) -> ctypes.c_void_p: ...
+
+
 __off64_t: TypeAlias = ctypes.c_int64
+
+
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, size_t, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def mmap64(__addr:ctypes.c_void_p, __len:size_t, __prot:int, __flags:int, __fd:int, __offset:ctypes.c_int64) -> ctypes.c_void_p: ...
+def mmap64(__addr: ctypes.c_void_p, __len: size_t, __prot: int, __flags: int, __fd: int, __offset: ctypes.c_int64) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t)
-def munmap(__addr:ctypes.c_void_p, __len:size_t) -> int: ...
+def munmap(__addr: ctypes.c_void_p, __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32)
-def mprotect(__addr:ctypes.c_void_p, __len:size_t, __prot:int) -> int: ...
+def mprotect(__addr: ctypes.c_void_p, __len: size_t, __prot: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32)
-def msync(__addr:ctypes.c_void_p, __len:size_t, __flags:int) -> int: ...
+def msync(__addr: ctypes.c_void_p, __len: size_t, __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32)
-def madvise(__addr:ctypes.c_void_p, __len:size_t, __advice:int) -> int: ...
+def madvise(__addr: ctypes.c_void_p, __len: size_t, __advice: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32)
-def posix_madvise(__addr:ctypes.c_void_p, __len:size_t, __advice:int) -> int: ...
+def posix_madvise(__addr: ctypes.c_void_p, __len: size_t, __advice: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t)
-def mlock(__addr:ctypes.c_void_p, __len:size_t) -> int: ...
+def mlock(__addr: ctypes.c_void_p, __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t)
-def munlock(__addr:ctypes.c_void_p, __len:size_t) -> int: ...
+def munlock(__addr: ctypes.c_void_p, __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def mlockall(__flags:int) -> int: ...
+def mlockall(__flags: int) -> int: ...
 @dll.bind(ctypes.c_int32)
 def munlockall() -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, c.POINTER[ctypes.c_ubyte])
-def mincore(__start:ctypes.c_void_p, __len:size_t, __vec:c.POINTER[ctypes.c_ubyte]) -> int: ...
+def mincore(__start: ctypes.c_void_p, __len: size_t, __vec: c.POINTER[ctypes.c_ubyte]) -> int: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, size_t, size_t, ctypes.c_int32)
-def mremap(__addr:ctypes.c_void_p, __old_len:size_t, __new_len:size_t, __flags:int) -> ctypes.c_void_p: ...
+def mremap(__addr: ctypes.c_void_p, __old_len: size_t, __new_len: size_t, __flags: int) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int32, size_t, ctypes.c_int32)
-def remap_file_pages(__start:ctypes.c_void_p, __size:size_t, __prot:int, __pgoff:size_t, __flags:int) -> int: ...
+def remap_file_pages(__start: ctypes.c_void_p, __size: size_t, __prot: int, __pgoff: size_t, __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, mode_t)
-def shm_open(__name:c.POINTER[ctypes.c_char], __oflag:int, __mode:mode_t) -> int: ...
+def shm_open(__name: c.POINTER[ctypes.c_char], __oflag: int, __mode: mode_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def shm_unlink(__name:c.POINTER[ctypes.c_char]) -> int: ...
+def shm_unlink(__name: c.POINTER[ctypes.c_char]) -> int: ...
+
+
 __ssize_t: TypeAlias = ctypes.c_int64
-class struct_iovec(c.Struct): pass
+
+
+class struct_iovec(c.Struct):
+  pass
+
+
 @dll.bind(ctypes.c_int64, ctypes.c_int32, c.POINTER[struct_iovec], size_t, ctypes.c_int32, ctypes.c_uint32)
-def process_madvise(__pid_fd:int, __iov:c.POINTER[struct_iovec], __count:size_t, __advice:int, __flags:int) -> ctypes.c_int64: ...
+def process_madvise(__pid_fd: int, __iov: c.POINTER[struct_iovec], __count: size_t, __advice: int, __flags: int) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32)
-def process_mrelease(pidfd:int, flags:int) -> int: ...
+def process_mrelease(pidfd: int, flags: int) -> int: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def memcpy(__dest:ctypes.c_void_p, __src:ctypes.c_void_p, __n:size_t) -> ctypes.c_void_p: ...
+def memcpy(__dest: ctypes.c_void_p, __src: ctypes.c_void_p, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def memmove(__dest:ctypes.c_void_p, __src:ctypes.c_void_p, __n:size_t) -> ctypes.c_void_p: ...
+def memmove(__dest: ctypes.c_void_p, __src: ctypes.c_void_p, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, size_t)
-def memccpy(__dest:ctypes.c_void_p, __src:ctypes.c_void_p, __c:int, __n:size_t) -> ctypes.c_void_p: ...
+def memccpy(__dest: ctypes.c_void_p, __src: ctypes.c_void_p, __c: int, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, size_t)
-def memset(__s:ctypes.c_void_p, __c:int, __n:size_t) -> ctypes.c_void_p: ...
+def memset(__s: ctypes.c_void_p, __c: int, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def memcmp(__s1:ctypes.c_void_p, __s2:ctypes.c_void_p, __n:size_t) -> int: ...
+def memcmp(__s1: ctypes.c_void_p, __s2: ctypes.c_void_p, __n: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def __memcmpeq(__s1:ctypes.c_void_p, __s2:ctypes.c_void_p, __n:size_t) -> int: ...
+def __memcmpeq(__s1: ctypes.c_void_p, __s2: ctypes.c_void_p, __n: size_t) -> int: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, size_t)
-def memchr(__s:ctypes.c_void_p, __c:int, __n:size_t) -> ctypes.c_void_p: ...
+def memchr(__s: ctypes.c_void_p, __c: int, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32)
-def rawmemchr(__s:ctypes.c_void_p, __c:int) -> ctypes.c_void_p: ...
+def rawmemchr(__s: ctypes.c_void_p, __c: int) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int32, size_t)
-def memrchr(__s:ctypes.c_void_p, __c:int, __n:size_t) -> ctypes.c_void_p: ...
+def memrchr(__s: ctypes.c_void_p, __c: int, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strcpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strncpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> c.POINTER[ctypes.c_char]: ...
+def strncpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcat(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strcat(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strncat(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> c.POINTER[ctypes.c_char]: ...
+def strncat(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcmp(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char]) -> int: ...
+def strcmp(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strncmp(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char], __n:size_t) -> int: ...
+def strncmp(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char], __n: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcoll(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char]) -> int: ...
+def strcoll(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_uint64, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strxfrm(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> int: ...
+def strxfrm(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> int: ...
+
+
 @c.record
 class struct___locale_struct(c.Struct):
   SIZE = 232
@@ -104,113 +128,132 @@ class struct___locale_struct(c.Struct):
   __ctype_tolower: c.POINTER[ctypes.c_int32]
   __ctype_toupper: c.POINTER[ctypes.c_int32]
   __names: c.Array[c.POINTER[ctypes.c_char], Literal[13]]
-class struct___locale_data(c.Struct): pass
-struct___locale_struct.register_fields([('__locales', c.Array[c.POINTER[struct___locale_data], Literal[13]], 0), ('__ctype_b', c.POINTER[ctypes.c_uint16], 104), ('__ctype_tolower', c.POINTER[ctypes.c_int32], 112), ('__ctype_toupper', c.POINTER[ctypes.c_int32], 120), ('__names', c.Array[c.POINTER[ctypes.c_char], Literal[13]], 128)])
+
+
+class struct___locale_data(c.Struct):
+  pass
+
+
+struct___locale_struct.register_fields([
+  ("__locales", c.Array[c.POINTER[struct___locale_data], Literal[13]], 0),
+  ("__ctype_b", c.POINTER[ctypes.c_uint16], 104),
+  ("__ctype_tolower", c.POINTER[ctypes.c_int32], 112),
+  ("__ctype_toupper", c.POINTER[ctypes.c_int32], 120),
+  ("__names", c.Array[c.POINTER[ctypes.c_char], Literal[13]], 128),
+])
 locale_t: TypeAlias = c.POINTER[struct___locale_struct]
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], locale_t)
-def strcoll_l(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char], __l:locale_t) -> int: ...
+def strcoll_l(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char], __l: locale_t) -> int: ...
 @dll.bind(size_t, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t, locale_t)
-def strxfrm_l(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t, __l:locale_t) -> size_t: ...
+def strxfrm_l(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t, __l: locale_t) -> size_t: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strdup(__s:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strdup(__s: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strndup(__string:c.POINTER[ctypes.c_char], __n:size_t) -> c.POINTER[ctypes.c_char]: ...
+def strndup(__string: c.POINTER[ctypes.c_char], __n: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strchr(__s:c.POINTER[ctypes.c_char], __c:int) -> c.POINTER[ctypes.c_char]: ...
+def strchr(__s: c.POINTER[ctypes.c_char], __c: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strrchr(__s:c.POINTER[ctypes.c_char], __c:int) -> c.POINTER[ctypes.c_char]: ...
+def strrchr(__s: c.POINTER[ctypes.c_char], __c: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strchrnul(__s:c.POINTER[ctypes.c_char], __c:int) -> c.POINTER[ctypes.c_char]: ...
+def strchrnul(__s: c.POINTER[ctypes.c_char], __c: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_uint64, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcspn(__s:c.POINTER[ctypes.c_char], __reject:c.POINTER[ctypes.c_char]) -> int: ...
+def strcspn(__s: c.POINTER[ctypes.c_char], __reject: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_uint64, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strspn(__s:c.POINTER[ctypes.c_char], __accept:c.POINTER[ctypes.c_char]) -> int: ...
+def strspn(__s: c.POINTER[ctypes.c_char], __accept: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strpbrk(__s:c.POINTER[ctypes.c_char], __accept:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strpbrk(__s: c.POINTER[ctypes.c_char], __accept: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strstr(__haystack:c.POINTER[ctypes.c_char], __needle:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strstr(__haystack: c.POINTER[ctypes.c_char], __needle: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strtok(__s:c.POINTER[ctypes.c_char], __delim:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strtok(__s: c.POINTER[ctypes.c_char], __delim: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[c.POINTER[ctypes.c_char]])
-def __strtok_r(__s:c.POINTER[ctypes.c_char], __delim:c.POINTER[ctypes.c_char], __save_ptr:c.POINTER[c.POINTER[ctypes.c_char]]) -> c.POINTER[ctypes.c_char]: ...
+def __strtok_r(
+  __s: c.POINTER[ctypes.c_char], __delim: c.POINTER[ctypes.c_char], __save_ptr: c.POINTER[c.POINTER[ctypes.c_char]]
+) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[c.POINTER[ctypes.c_char]])
-def strtok_r(__s:c.POINTER[ctypes.c_char], __delim:c.POINTER[ctypes.c_char], __save_ptr:c.POINTER[c.POINTER[ctypes.c_char]]) -> c.POINTER[ctypes.c_char]: ...
+def strtok_r(
+  __s: c.POINTER[ctypes.c_char], __delim: c.POINTER[ctypes.c_char], __save_ptr: c.POINTER[c.POINTER[ctypes.c_char]]
+) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcasestr(__haystack:c.POINTER[ctypes.c_char], __needle:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strcasestr(__haystack: c.POINTER[ctypes.c_char], __needle: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, size_t, ctypes.c_void_p, size_t)
-def memmem(__haystack:ctypes.c_void_p, __haystacklen:size_t, __needle:ctypes.c_void_p, __needlelen:size_t) -> ctypes.c_void_p: ...
+def memmem(__haystack: ctypes.c_void_p, __haystacklen: size_t, __needle: ctypes.c_void_p, __needlelen: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def __mempcpy(__dest:ctypes.c_void_p, __src:ctypes.c_void_p, __n:size_t) -> ctypes.c_void_p: ...
+def __mempcpy(__dest: ctypes.c_void_p, __src: ctypes.c_void_p, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def mempcpy(__dest:ctypes.c_void_p, __src:ctypes.c_void_p, __n:size_t) -> ctypes.c_void_p: ...
+def mempcpy(__dest: ctypes.c_void_p, __src: ctypes.c_void_p, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_uint64, c.POINTER[ctypes.c_char])
-def strlen(__s:c.POINTER[ctypes.c_char]) -> int: ...
+def strlen(__s: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(size_t, c.POINTER[ctypes.c_char], size_t)
-def strnlen(__string:c.POINTER[ctypes.c_char], __maxlen:size_t) -> size_t: ...
+def strnlen(__string: c.POINTER[ctypes.c_char], __maxlen: size_t) -> size_t: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strerror(__errnum:int) -> c.POINTER[ctypes.c_char]: ...
+def strerror(__errnum: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def strerror_r(__errnum:int, __buf:c.POINTER[ctypes.c_char], __buflen:size_t) -> c.POINTER[ctypes.c_char]: ...
+def strerror_r(__errnum: int, __buf: c.POINTER[ctypes.c_char], __buflen: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strerrordesc_np(__err:int) -> c.POINTER[ctypes.c_char]: ...
+def strerrordesc_np(__err: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strerrorname_np(__err:int) -> c.POINTER[ctypes.c_char]: ...
+def strerrorname_np(__err: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32, locale_t)
-def strerror_l(__errnum:int, __l:locale_t) -> c.POINTER[ctypes.c_char]: ...
+def strerror_l(__errnum: int, __l: locale_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def bcmp(__s1:ctypes.c_void_p, __s2:ctypes.c_void_p, __n:size_t) -> int: ...
+def bcmp(__s1: ctypes.c_void_p, __s2: ctypes.c_void_p, __n: size_t) -> int: ...
 @dll.bind(None, ctypes.c_void_p, ctypes.c_void_p, size_t)
-def bcopy(__src:ctypes.c_void_p, __dest:ctypes.c_void_p, __n:size_t) -> None: ...
+def bcopy(__src: ctypes.c_void_p, __dest: ctypes.c_void_p, __n: size_t) -> None: ...
 @dll.bind(None, ctypes.c_void_p, size_t)
-def bzero(__s:ctypes.c_void_p, __n:size_t) -> None: ...
+def bzero(__s: ctypes.c_void_p, __n: size_t) -> None: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def index(__s:c.POINTER[ctypes.c_char], __c:int) -> c.POINTER[ctypes.c_char]: ...
+def index(__s: c.POINTER[ctypes.c_char], __c: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def rindex(__s:c.POINTER[ctypes.c_char], __c:int) -> c.POINTER[ctypes.c_char]: ...
+def rindex(__s: c.POINTER[ctypes.c_char], __c: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def ffs(__i:int) -> int: ...
+def ffs(__i: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int64)
-def ffsl(__l:int) -> int: ...
+def ffsl(__l: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int64)
-def ffsll(__ll:int) -> int: ...
+def ffsll(__ll: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strcasecmp(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char]) -> int: ...
+def strcasecmp(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strncasecmp(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char], __n:size_t) -> int: ...
+def strncasecmp(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char], __n: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], locale_t)
-def strcasecmp_l(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char], __loc:locale_t) -> int: ...
+def strcasecmp_l(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char], __loc: locale_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t, locale_t)
-def strncasecmp_l(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char], __n:size_t, __loc:locale_t) -> int: ...
+def strncasecmp_l(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char], __n: size_t, __loc: locale_t) -> int: ...
 @dll.bind(None, ctypes.c_void_p, size_t)
-def explicit_bzero(__s:ctypes.c_void_p, __n:size_t) -> None: ...
+def explicit_bzero(__s: ctypes.c_void_p, __n: size_t) -> None: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[ctypes.c_char])
-def strsep(__stringp:c.POINTER[c.POINTER[ctypes.c_char]], __delim:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strsep(__stringp: c.POINTER[c.POINTER[ctypes.c_char]], __delim: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def strsignal(__sig:int) -> c.POINTER[ctypes.c_char]: ...
+def strsignal(__sig: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def sigabbrev_np(__sig:int) -> c.POINTER[ctypes.c_char]: ...
+def sigabbrev_np(__sig: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def sigdescr_np(__sig:int) -> c.POINTER[ctypes.c_char]: ...
+def sigdescr_np(__sig: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def __stpcpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def __stpcpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def stpcpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def stpcpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def __stpncpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> c.POINTER[ctypes.c_char]: ...
+def __stpncpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def stpncpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> c.POINTER[ctypes.c_char]: ...
+def stpncpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(size_t, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strlcpy(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> size_t: ...
+def strlcpy(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> size_t: ...
 @dll.bind(size_t, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def strlcat(__dest:c.POINTER[ctypes.c_char], __src:c.POINTER[ctypes.c_char], __n:size_t) -> size_t: ...
+def strlcat(__dest: c.POINTER[ctypes.c_char], __src: c.POINTER[ctypes.c_char], __n: size_t) -> size_t: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strverscmp(__s1:c.POINTER[ctypes.c_char], __s2:c.POINTER[ctypes.c_char]) -> int: ...
+def strverscmp(__s1: c.POINTER[ctypes.c_char], __s2: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def strfry(__string:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def strfry(__string: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_void_p, ctypes.c_void_p, size_t)
-def memfrob(__s:ctypes.c_void_p, __n:size_t) -> ctypes.c_void_p: ...
+def memfrob(__s: ctypes.c_void_p, __n: size_t) -> ctypes.c_void_p: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def basename(__filename:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def basename(__filename: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+
+
 Elf32_Half: TypeAlias = ctypes.c_uint16
 Elf64_Half: TypeAlias = ctypes.c_uint16
 Elf32_Word: TypeAlias = ctypes.c_uint32
@@ -229,6 +272,8 @@ Elf32_Section: TypeAlias = ctypes.c_uint16
 Elf64_Section: TypeAlias = ctypes.c_uint16
 Elf32_Versym: TypeAlias = ctypes.c_uint16
 Elf64_Versym: TypeAlias = ctypes.c_uint16
+
+
 @c.record
 class Elf32_Ehdr(c.Struct):
   SIZE = 52
@@ -246,7 +291,26 @@ class Elf32_Ehdr(c.Struct):
   e_shentsize: int
   e_shnum: int
   e_shstrndx: int
-Elf32_Ehdr.register_fields([('e_ident', c.Array[ctypes.c_ubyte, Literal[16]], 0), ('e_type', Elf32_Half, 16), ('e_machine', Elf32_Half, 18), ('e_version', Elf32_Word, 20), ('e_entry', Elf32_Addr, 24), ('e_phoff', Elf32_Off, 28), ('e_shoff', Elf32_Off, 32), ('e_flags', Elf32_Word, 36), ('e_ehsize', Elf32_Half, 40), ('e_phentsize', Elf32_Half, 42), ('e_phnum', Elf32_Half, 44), ('e_shentsize', Elf32_Half, 46), ('e_shnum', Elf32_Half, 48), ('e_shstrndx', Elf32_Half, 50)])
+
+
+Elf32_Ehdr.register_fields([
+  ("e_ident", c.Array[ctypes.c_ubyte, Literal[16]], 0),
+  ("e_type", Elf32_Half, 16),
+  ("e_machine", Elf32_Half, 18),
+  ("e_version", Elf32_Word, 20),
+  ("e_entry", Elf32_Addr, 24),
+  ("e_phoff", Elf32_Off, 28),
+  ("e_shoff", Elf32_Off, 32),
+  ("e_flags", Elf32_Word, 36),
+  ("e_ehsize", Elf32_Half, 40),
+  ("e_phentsize", Elf32_Half, 42),
+  ("e_phnum", Elf32_Half, 44),
+  ("e_shentsize", Elf32_Half, 46),
+  ("e_shnum", Elf32_Half, 48),
+  ("e_shstrndx", Elf32_Half, 50),
+])
+
+
 @c.record
 class Elf64_Ehdr(c.Struct):
   SIZE = 64
@@ -264,7 +328,26 @@ class Elf64_Ehdr(c.Struct):
   e_shentsize: int
   e_shnum: int
   e_shstrndx: int
-Elf64_Ehdr.register_fields([('e_ident', c.Array[ctypes.c_ubyte, Literal[16]], 0), ('e_type', Elf64_Half, 16), ('e_machine', Elf64_Half, 18), ('e_version', Elf64_Word, 20), ('e_entry', Elf64_Addr, 24), ('e_phoff', Elf64_Off, 32), ('e_shoff', Elf64_Off, 40), ('e_flags', Elf64_Word, 48), ('e_ehsize', Elf64_Half, 52), ('e_phentsize', Elf64_Half, 54), ('e_phnum', Elf64_Half, 56), ('e_shentsize', Elf64_Half, 58), ('e_shnum', Elf64_Half, 60), ('e_shstrndx', Elf64_Half, 62)])
+
+
+Elf64_Ehdr.register_fields([
+  ("e_ident", c.Array[ctypes.c_ubyte, Literal[16]], 0),
+  ("e_type", Elf64_Half, 16),
+  ("e_machine", Elf64_Half, 18),
+  ("e_version", Elf64_Word, 20),
+  ("e_entry", Elf64_Addr, 24),
+  ("e_phoff", Elf64_Off, 32),
+  ("e_shoff", Elf64_Off, 40),
+  ("e_flags", Elf64_Word, 48),
+  ("e_ehsize", Elf64_Half, 52),
+  ("e_phentsize", Elf64_Half, 54),
+  ("e_phnum", Elf64_Half, 56),
+  ("e_shentsize", Elf64_Half, 58),
+  ("e_shnum", Elf64_Half, 60),
+  ("e_shstrndx", Elf64_Half, 62),
+])
+
+
 @c.record
 class Elf32_Shdr(c.Struct):
   SIZE = 40
@@ -278,7 +361,22 @@ class Elf32_Shdr(c.Struct):
   sh_info: int
   sh_addralign: int
   sh_entsize: int
-Elf32_Shdr.register_fields([('sh_name', Elf32_Word, 0), ('sh_type', Elf32_Word, 4), ('sh_flags', Elf32_Word, 8), ('sh_addr', Elf32_Addr, 12), ('sh_offset', Elf32_Off, 16), ('sh_size', Elf32_Word, 20), ('sh_link', Elf32_Word, 24), ('sh_info', Elf32_Word, 28), ('sh_addralign', Elf32_Word, 32), ('sh_entsize', Elf32_Word, 36)])
+
+
+Elf32_Shdr.register_fields([
+  ("sh_name", Elf32_Word, 0),
+  ("sh_type", Elf32_Word, 4),
+  ("sh_flags", Elf32_Word, 8),
+  ("sh_addr", Elf32_Addr, 12),
+  ("sh_offset", Elf32_Off, 16),
+  ("sh_size", Elf32_Word, 20),
+  ("sh_link", Elf32_Word, 24),
+  ("sh_info", Elf32_Word, 28),
+  ("sh_addralign", Elf32_Word, 32),
+  ("sh_entsize", Elf32_Word, 36),
+])
+
+
 @c.record
 class Elf64_Shdr(c.Struct):
   SIZE = 64
@@ -292,14 +390,33 @@ class Elf64_Shdr(c.Struct):
   sh_info: int
   sh_addralign: int
   sh_entsize: int
-Elf64_Shdr.register_fields([('sh_name', Elf64_Word, 0), ('sh_type', Elf64_Word, 4), ('sh_flags', Elf64_Xword, 8), ('sh_addr', Elf64_Addr, 16), ('sh_offset', Elf64_Off, 24), ('sh_size', Elf64_Xword, 32), ('sh_link', Elf64_Word, 40), ('sh_info', Elf64_Word, 44), ('sh_addralign', Elf64_Xword, 48), ('sh_entsize', Elf64_Xword, 56)])
+
+
+Elf64_Shdr.register_fields([
+  ("sh_name", Elf64_Word, 0),
+  ("sh_type", Elf64_Word, 4),
+  ("sh_flags", Elf64_Xword, 8),
+  ("sh_addr", Elf64_Addr, 16),
+  ("sh_offset", Elf64_Off, 24),
+  ("sh_size", Elf64_Xword, 32),
+  ("sh_link", Elf64_Word, 40),
+  ("sh_info", Elf64_Word, 44),
+  ("sh_addralign", Elf64_Xword, 48),
+  ("sh_entsize", Elf64_Xword, 56),
+])
+
+
 @c.record
 class Elf32_Chdr(c.Struct):
   SIZE = 12
   ch_type: int
   ch_size: int
   ch_addralign: int
-Elf32_Chdr.register_fields([('ch_type', Elf32_Word, 0), ('ch_size', Elf32_Word, 4), ('ch_addralign', Elf32_Word, 8)])
+
+
+Elf32_Chdr.register_fields([("ch_type", Elf32_Word, 0), ("ch_size", Elf32_Word, 4), ("ch_addralign", Elf32_Word, 8)])
+
+
 @c.record
 class Elf64_Chdr(c.Struct):
   SIZE = 24
@@ -307,7 +424,16 @@ class Elf64_Chdr(c.Struct):
   ch_reserved: int
   ch_size: int
   ch_addralign: int
-Elf64_Chdr.register_fields([('ch_type', Elf64_Word, 0), ('ch_reserved', Elf64_Word, 4), ('ch_size', Elf64_Xword, 8), ('ch_addralign', Elf64_Xword, 16)])
+
+
+Elf64_Chdr.register_fields([
+  ("ch_type", Elf64_Word, 0),
+  ("ch_reserved", Elf64_Word, 4),
+  ("ch_size", Elf64_Xword, 8),
+  ("ch_addralign", Elf64_Xword, 16),
+])
+
+
 @c.record
 class Elf32_Sym(c.Struct):
   SIZE = 16
@@ -317,7 +443,18 @@ class Elf32_Sym(c.Struct):
   st_info: int
   st_other: int
   st_shndx: int
-Elf32_Sym.register_fields([('st_name', Elf32_Word, 0), ('st_value', Elf32_Addr, 4), ('st_size', Elf32_Word, 8), ('st_info', ctypes.c_ubyte, 12), ('st_other', ctypes.c_ubyte, 13), ('st_shndx', Elf32_Section, 14)])
+
+
+Elf32_Sym.register_fields([
+  ("st_name", Elf32_Word, 0),
+  ("st_value", Elf32_Addr, 4),
+  ("st_size", Elf32_Word, 8),
+  ("st_info", ctypes.c_ubyte, 12),
+  ("st_other", ctypes.c_ubyte, 13),
+  ("st_shndx", Elf32_Section, 14),
+])
+
+
 @c.record
 class Elf64_Sym(c.Struct):
   SIZE = 24
@@ -327,47 +464,82 @@ class Elf64_Sym(c.Struct):
   st_shndx: int
   st_value: int
   st_size: int
-Elf64_Sym.register_fields([('st_name', Elf64_Word, 0), ('st_info', ctypes.c_ubyte, 4), ('st_other', ctypes.c_ubyte, 5), ('st_shndx', Elf64_Section, 6), ('st_value', Elf64_Addr, 8), ('st_size', Elf64_Xword, 16)])
+
+
+Elf64_Sym.register_fields([
+  ("st_name", Elf64_Word, 0),
+  ("st_info", ctypes.c_ubyte, 4),
+  ("st_other", ctypes.c_ubyte, 5),
+  ("st_shndx", Elf64_Section, 6),
+  ("st_value", Elf64_Addr, 8),
+  ("st_size", Elf64_Xword, 16),
+])
+
+
 @c.record
 class Elf32_Syminfo(c.Struct):
   SIZE = 4
   si_boundto: int
   si_flags: int
-Elf32_Syminfo.register_fields([('si_boundto', Elf32_Half, 0), ('si_flags', Elf32_Half, 2)])
+
+
+Elf32_Syminfo.register_fields([("si_boundto", Elf32_Half, 0), ("si_flags", Elf32_Half, 2)])
+
+
 @c.record
 class Elf64_Syminfo(c.Struct):
   SIZE = 4
   si_boundto: int
   si_flags: int
-Elf64_Syminfo.register_fields([('si_boundto', Elf64_Half, 0), ('si_flags', Elf64_Half, 2)])
+
+
+Elf64_Syminfo.register_fields([("si_boundto", Elf64_Half, 0), ("si_flags", Elf64_Half, 2)])
+
+
 @c.record
 class Elf32_Rel(c.Struct):
   SIZE = 8
   r_offset: int
   r_info: int
-Elf32_Rel.register_fields([('r_offset', Elf32_Addr, 0), ('r_info', Elf32_Word, 4)])
+
+
+Elf32_Rel.register_fields([("r_offset", Elf32_Addr, 0), ("r_info", Elf32_Word, 4)])
+
+
 @c.record
 class Elf64_Rel(c.Struct):
   SIZE = 16
   r_offset: int
   r_info: int
-Elf64_Rel.register_fields([('r_offset', Elf64_Addr, 0), ('r_info', Elf64_Xword, 8)])
+
+
+Elf64_Rel.register_fields([("r_offset", Elf64_Addr, 0), ("r_info", Elf64_Xword, 8)])
+
+
 @c.record
 class Elf32_Rela(c.Struct):
   SIZE = 12
   r_offset: int
   r_info: int
   r_addend: int
-Elf32_Rela.register_fields([('r_offset', Elf32_Addr, 0), ('r_info', Elf32_Word, 4), ('r_addend', Elf32_Sword, 8)])
+
+
+Elf32_Rela.register_fields([("r_offset", Elf32_Addr, 0), ("r_info", Elf32_Word, 4), ("r_addend", Elf32_Sword, 8)])
+
+
 @c.record
 class Elf64_Rela(c.Struct):
   SIZE = 24
   r_offset: int
   r_info: int
   r_addend: int
-Elf64_Rela.register_fields([('r_offset', Elf64_Addr, 0), ('r_info', Elf64_Xword, 8), ('r_addend', Elf64_Sxword, 16)])
+
+
+Elf64_Rela.register_fields([("r_offset", Elf64_Addr, 0), ("r_info", Elf64_Xword, 8), ("r_addend", Elf64_Sxword, 16)])
 Elf32_Relr: TypeAlias = ctypes.c_uint32
 Elf64_Relr: TypeAlias = ctypes.c_uint64
+
+
 @c.record
 class Elf32_Phdr(c.Struct):
   SIZE = 32
@@ -379,7 +551,20 @@ class Elf32_Phdr(c.Struct):
   p_memsz: int
   p_flags: int
   p_align: int
-Elf32_Phdr.register_fields([('p_type', Elf32_Word, 0), ('p_offset', Elf32_Off, 4), ('p_vaddr', Elf32_Addr, 8), ('p_paddr', Elf32_Addr, 12), ('p_filesz', Elf32_Word, 16), ('p_memsz', Elf32_Word, 20), ('p_flags', Elf32_Word, 24), ('p_align', Elf32_Word, 28)])
+
+
+Elf32_Phdr.register_fields([
+  ("p_type", Elf32_Word, 0),
+  ("p_offset", Elf32_Off, 4),
+  ("p_vaddr", Elf32_Addr, 8),
+  ("p_paddr", Elf32_Addr, 12),
+  ("p_filesz", Elf32_Word, 16),
+  ("p_memsz", Elf32_Word, 20),
+  ("p_flags", Elf32_Word, 24),
+  ("p_align", Elf32_Word, 28),
+])
+
+
 @c.record
 class Elf64_Phdr(c.Struct):
   SIZE = 56
@@ -391,31 +576,56 @@ class Elf64_Phdr(c.Struct):
   p_filesz: int
   p_memsz: int
   p_align: int
-Elf64_Phdr.register_fields([('p_type', Elf64_Word, 0), ('p_flags', Elf64_Word, 4), ('p_offset', Elf64_Off, 8), ('p_vaddr', Elf64_Addr, 16), ('p_paddr', Elf64_Addr, 24), ('p_filesz', Elf64_Xword, 32), ('p_memsz', Elf64_Xword, 40), ('p_align', Elf64_Xword, 48)])
+
+
+Elf64_Phdr.register_fields([
+  ("p_type", Elf64_Word, 0),
+  ("p_flags", Elf64_Word, 4),
+  ("p_offset", Elf64_Off, 8),
+  ("p_vaddr", Elf64_Addr, 16),
+  ("p_paddr", Elf64_Addr, 24),
+  ("p_filesz", Elf64_Xword, 32),
+  ("p_memsz", Elf64_Xword, 40),
+  ("p_align", Elf64_Xword, 48),
+])
+
+
 @c.record
 class Elf32_Dyn(c.Struct):
   SIZE = 8
   d_tag: int
   d_un: Elf32_Dyn_d_un
+
+
 @c.record
 class Elf32_Dyn_d_un(c.Struct):
   SIZE = 4
   d_val: int
   d_ptr: int
-Elf32_Dyn_d_un.register_fields([('d_val', Elf32_Word, 0), ('d_ptr', Elf32_Addr, 0)])
-Elf32_Dyn.register_fields([('d_tag', Elf32_Sword, 0), ('d_un', Elf32_Dyn_d_un, 4)])
+
+
+Elf32_Dyn_d_un.register_fields([("d_val", Elf32_Word, 0), ("d_ptr", Elf32_Addr, 0)])
+Elf32_Dyn.register_fields([("d_tag", Elf32_Sword, 0), ("d_un", Elf32_Dyn_d_un, 4)])
+
+
 @c.record
 class Elf64_Dyn(c.Struct):
   SIZE = 16
   d_tag: int
   d_un: Elf64_Dyn_d_un
+
+
 @c.record
 class Elf64_Dyn_d_un(c.Struct):
   SIZE = 8
   d_val: int
   d_ptr: int
-Elf64_Dyn_d_un.register_fields([('d_val', Elf64_Xword, 0), ('d_ptr', Elf64_Addr, 0)])
-Elf64_Dyn.register_fields([('d_tag', Elf64_Sxword, 0), ('d_un', Elf64_Dyn_d_un, 8)])
+
+
+Elf64_Dyn_d_un.register_fields([("d_val", Elf64_Xword, 0), ("d_ptr", Elf64_Addr, 0)])
+Elf64_Dyn.register_fields([("d_tag", Elf64_Sxword, 0), ("d_un", Elf64_Dyn_d_un, 8)])
+
+
 @c.record
 class Elf32_Verdef(c.Struct):
   SIZE = 20
@@ -426,7 +636,19 @@ class Elf32_Verdef(c.Struct):
   vd_hash: int
   vd_aux: int
   vd_next: int
-Elf32_Verdef.register_fields([('vd_version', Elf32_Half, 0), ('vd_flags', Elf32_Half, 2), ('vd_ndx', Elf32_Half, 4), ('vd_cnt', Elf32_Half, 6), ('vd_hash', Elf32_Word, 8), ('vd_aux', Elf32_Word, 12), ('vd_next', Elf32_Word, 16)])
+
+
+Elf32_Verdef.register_fields([
+  ("vd_version", Elf32_Half, 0),
+  ("vd_flags", Elf32_Half, 2),
+  ("vd_ndx", Elf32_Half, 4),
+  ("vd_cnt", Elf32_Half, 6),
+  ("vd_hash", Elf32_Word, 8),
+  ("vd_aux", Elf32_Word, 12),
+  ("vd_next", Elf32_Word, 16),
+])
+
+
 @c.record
 class Elf64_Verdef(c.Struct):
   SIZE = 20
@@ -437,19 +659,39 @@ class Elf64_Verdef(c.Struct):
   vd_hash: int
   vd_aux: int
   vd_next: int
-Elf64_Verdef.register_fields([('vd_version', Elf64_Half, 0), ('vd_flags', Elf64_Half, 2), ('vd_ndx', Elf64_Half, 4), ('vd_cnt', Elf64_Half, 6), ('vd_hash', Elf64_Word, 8), ('vd_aux', Elf64_Word, 12), ('vd_next', Elf64_Word, 16)])
+
+
+Elf64_Verdef.register_fields([
+  ("vd_version", Elf64_Half, 0),
+  ("vd_flags", Elf64_Half, 2),
+  ("vd_ndx", Elf64_Half, 4),
+  ("vd_cnt", Elf64_Half, 6),
+  ("vd_hash", Elf64_Word, 8),
+  ("vd_aux", Elf64_Word, 12),
+  ("vd_next", Elf64_Word, 16),
+])
+
+
 @c.record
 class Elf32_Verdaux(c.Struct):
   SIZE = 8
   vda_name: int
   vda_next: int
-Elf32_Verdaux.register_fields([('vda_name', Elf32_Word, 0), ('vda_next', Elf32_Word, 4)])
+
+
+Elf32_Verdaux.register_fields([("vda_name", Elf32_Word, 0), ("vda_next", Elf32_Word, 4)])
+
+
 @c.record
 class Elf64_Verdaux(c.Struct):
   SIZE = 8
   vda_name: int
   vda_next: int
-Elf64_Verdaux.register_fields([('vda_name', Elf64_Word, 0), ('vda_next', Elf64_Word, 4)])
+
+
+Elf64_Verdaux.register_fields([("vda_name", Elf64_Word, 0), ("vda_next", Elf64_Word, 4)])
+
+
 @c.record
 class Elf32_Verneed(c.Struct):
   SIZE = 16
@@ -458,7 +700,17 @@ class Elf32_Verneed(c.Struct):
   vn_file: int
   vn_aux: int
   vn_next: int
-Elf32_Verneed.register_fields([('vn_version', Elf32_Half, 0), ('vn_cnt', Elf32_Half, 2), ('vn_file', Elf32_Word, 4), ('vn_aux', Elf32_Word, 8), ('vn_next', Elf32_Word, 12)])
+
+
+Elf32_Verneed.register_fields([
+  ("vn_version", Elf32_Half, 0),
+  ("vn_cnt", Elf32_Half, 2),
+  ("vn_file", Elf32_Word, 4),
+  ("vn_aux", Elf32_Word, 8),
+  ("vn_next", Elf32_Word, 12),
+])
+
+
 @c.record
 class Elf64_Verneed(c.Struct):
   SIZE = 16
@@ -467,7 +719,17 @@ class Elf64_Verneed(c.Struct):
   vn_file: int
   vn_aux: int
   vn_next: int
-Elf64_Verneed.register_fields([('vn_version', Elf64_Half, 0), ('vn_cnt', Elf64_Half, 2), ('vn_file', Elf64_Word, 4), ('vn_aux', Elf64_Word, 8), ('vn_next', Elf64_Word, 12)])
+
+
+Elf64_Verneed.register_fields([
+  ("vn_version", Elf64_Half, 0),
+  ("vn_cnt", Elf64_Half, 2),
+  ("vn_file", Elf64_Word, 4),
+  ("vn_aux", Elf64_Word, 8),
+  ("vn_next", Elf64_Word, 12),
+])
+
+
 @c.record
 class Elf32_Vernaux(c.Struct):
   SIZE = 16
@@ -476,7 +738,17 @@ class Elf32_Vernaux(c.Struct):
   vna_other: int
   vna_name: int
   vna_next: int
-Elf32_Vernaux.register_fields([('vna_hash', Elf32_Word, 0), ('vna_flags', Elf32_Half, 4), ('vna_other', Elf32_Half, 6), ('vna_name', Elf32_Word, 8), ('vna_next', Elf32_Word, 12)])
+
+
+Elf32_Vernaux.register_fields([
+  ("vna_hash", Elf32_Word, 0),
+  ("vna_flags", Elf32_Half, 4),
+  ("vna_other", Elf32_Half, 6),
+  ("vna_name", Elf32_Word, 8),
+  ("vna_next", Elf32_Word, 12),
+])
+
+
 @c.record
 class Elf64_Vernaux(c.Struct):
   SIZE = 16
@@ -485,45 +757,79 @@ class Elf64_Vernaux(c.Struct):
   vna_other: int
   vna_name: int
   vna_next: int
-Elf64_Vernaux.register_fields([('vna_hash', Elf64_Word, 0), ('vna_flags', Elf64_Half, 4), ('vna_other', Elf64_Half, 6), ('vna_name', Elf64_Word, 8), ('vna_next', Elf64_Word, 12)])
+
+
+Elf64_Vernaux.register_fields([
+  ("vna_hash", Elf64_Word, 0),
+  ("vna_flags", Elf64_Half, 4),
+  ("vna_other", Elf64_Half, 6),
+  ("vna_name", Elf64_Word, 8),
+  ("vna_next", Elf64_Word, 12),
+])
+
+
 @c.record
 class Elf32_auxv_t(c.Struct):
   SIZE = 8
   a_type: int
   a_un: Elf32_auxv_t_a_un
+
+
 uint32_t: TypeAlias = ctypes.c_uint32
+
+
 @c.record
 class Elf32_auxv_t_a_un(c.Struct):
   SIZE = 4
   a_val: int
-Elf32_auxv_t_a_un.register_fields([('a_val', uint32_t, 0)])
-Elf32_auxv_t.register_fields([('a_type', uint32_t, 0), ('a_un', Elf32_auxv_t_a_un, 4)])
+
+
+Elf32_auxv_t_a_un.register_fields([("a_val", uint32_t, 0)])
+Elf32_auxv_t.register_fields([("a_type", uint32_t, 0), ("a_un", Elf32_auxv_t_a_un, 4)])
+
+
 @c.record
 class Elf64_auxv_t(c.Struct):
   SIZE = 16
   a_type: int
   a_un: Elf64_auxv_t_a_un
+
+
 uint64_t: TypeAlias = ctypes.c_uint64
+
+
 @c.record
 class Elf64_auxv_t_a_un(c.Struct):
   SIZE = 8
   a_val: int
-Elf64_auxv_t_a_un.register_fields([('a_val', uint64_t, 0)])
-Elf64_auxv_t.register_fields([('a_type', uint64_t, 0), ('a_un', Elf64_auxv_t_a_un, 8)])
+
+
+Elf64_auxv_t_a_un.register_fields([("a_val", uint64_t, 0)])
+Elf64_auxv_t.register_fields([("a_type", uint64_t, 0), ("a_un", Elf64_auxv_t_a_un, 8)])
+
+
 @c.record
 class Elf32_Nhdr(c.Struct):
   SIZE = 12
   n_namesz: int
   n_descsz: int
   n_type: int
-Elf32_Nhdr.register_fields([('n_namesz', Elf32_Word, 0), ('n_descsz', Elf32_Word, 4), ('n_type', Elf32_Word, 8)])
+
+
+Elf32_Nhdr.register_fields([("n_namesz", Elf32_Word, 0), ("n_descsz", Elf32_Word, 4), ("n_type", Elf32_Word, 8)])
+
+
 @c.record
 class Elf64_Nhdr(c.Struct):
   SIZE = 12
   n_namesz: int
   n_descsz: int
   n_type: int
-Elf64_Nhdr.register_fields([('n_namesz', Elf64_Word, 0), ('n_descsz', Elf64_Word, 4), ('n_type', Elf64_Word, 8)])
+
+
+Elf64_Nhdr.register_fields([("n_namesz", Elf64_Word, 0), ("n_descsz", Elf64_Word, 4), ("n_type", Elf64_Word, 8)])
+
+
 @c.record
 class Elf32_Move(c.Struct):
   SIZE = 24
@@ -532,7 +838,17 @@ class Elf32_Move(c.Struct):
   m_poffset: int
   m_repeat: int
   m_stride: int
-Elf32_Move.register_fields([('m_value', Elf32_Xword, 0), ('m_info', Elf32_Word, 8), ('m_poffset', Elf32_Word, 12), ('m_repeat', Elf32_Half, 16), ('m_stride', Elf32_Half, 18)])
+
+
+Elf32_Move.register_fields([
+  ("m_value", Elf32_Xword, 0),
+  ("m_info", Elf32_Word, 8),
+  ("m_poffset", Elf32_Word, 12),
+  ("m_repeat", Elf32_Half, 16),
+  ("m_stride", Elf32_Half, 18),
+])
+
+
 @c.record
 class Elf64_Move(c.Struct):
   SIZE = 32
@@ -541,32 +857,56 @@ class Elf64_Move(c.Struct):
   m_poffset: int
   m_repeat: int
   m_stride: int
-Elf64_Move.register_fields([('m_value', Elf64_Xword, 0), ('m_info', Elf64_Xword, 8), ('m_poffset', Elf64_Xword, 16), ('m_repeat', Elf64_Half, 24), ('m_stride', Elf64_Half, 26)])
+
+
+Elf64_Move.register_fields([
+  ("m_value", Elf64_Xword, 0),
+  ("m_info", Elf64_Xword, 8),
+  ("m_poffset", Elf64_Xword, 16),
+  ("m_repeat", Elf64_Half, 24),
+  ("m_stride", Elf64_Half, 26),
+])
+
+
 @c.record
 class Elf32_gptab(c.Struct):
   SIZE = 8
   gt_header: Elf32_gptab_gt_header
   gt_entry: Elf32_gptab_gt_entry
+
+
 @c.record
 class Elf32_gptab_gt_header(c.Struct):
   SIZE = 8
   gt_current_g_value: int
   gt_unused: int
-Elf32_gptab_gt_header.register_fields([('gt_current_g_value', Elf32_Word, 0), ('gt_unused', Elf32_Word, 4)])
+
+
+Elf32_gptab_gt_header.register_fields([("gt_current_g_value", Elf32_Word, 0), ("gt_unused", Elf32_Word, 4)])
+
+
 @c.record
 class Elf32_gptab_gt_entry(c.Struct):
   SIZE = 8
   gt_g_value: int
   gt_bytes: int
-Elf32_gptab_gt_entry.register_fields([('gt_g_value', Elf32_Word, 0), ('gt_bytes', Elf32_Word, 4)])
-Elf32_gptab.register_fields([('gt_header', Elf32_gptab_gt_header, 0), ('gt_entry', Elf32_gptab_gt_entry, 0)])
+
+
+Elf32_gptab_gt_entry.register_fields([("gt_g_value", Elf32_Word, 0), ("gt_bytes", Elf32_Word, 4)])
+Elf32_gptab.register_fields([("gt_header", Elf32_gptab_gt_header, 0), ("gt_entry", Elf32_gptab_gt_entry, 0)])
+
+
 @c.record
 class Elf32_RegInfo(c.Struct):
   SIZE = 24
   ri_gprmask: int
   ri_cprmask: c.Array[ctypes.c_uint32, Literal[4]]
   ri_gp_value: int
-Elf32_RegInfo.register_fields([('ri_gprmask', Elf32_Word, 0), ('ri_cprmask', c.Array[Elf32_Word, Literal[4]], 4), ('ri_gp_value', Elf32_Sword, 20)])
+
+
+Elf32_RegInfo.register_fields([("ri_gprmask", Elf32_Word, 0), ("ri_cprmask", c.Array[Elf32_Word, Literal[4]], 4), ("ri_gp_value", Elf32_Sword, 20)])
+
+
 @c.record
 class Elf_Options(c.Struct):
   SIZE = 8
@@ -574,13 +914,21 @@ class Elf_Options(c.Struct):
   size: int
   section: int
   info: int
-Elf_Options.register_fields([('kind', ctypes.c_ubyte, 0), ('size', ctypes.c_ubyte, 1), ('section', Elf32_Section, 2), ('info', Elf32_Word, 4)])
+
+
+Elf_Options.register_fields([("kind", ctypes.c_ubyte, 0), ("size", ctypes.c_ubyte, 1), ("section", Elf32_Section, 2), ("info", Elf32_Word, 4)])
+
+
 @c.record
 class Elf_Options_Hw(c.Struct):
   SIZE = 8
   hwp_flags1: int
   hwp_flags2: int
-Elf_Options_Hw.register_fields([('hwp_flags1', Elf32_Word, 0), ('hwp_flags2', Elf32_Word, 4)])
+
+
+Elf_Options_Hw.register_fields([("hwp_flags1", Elf32_Word, 0), ("hwp_flags2", Elf32_Word, 4)])
+
+
 @c.record
 class Elf32_Lib(c.Struct):
   SIZE = 20
@@ -589,7 +937,17 @@ class Elf32_Lib(c.Struct):
   l_checksum: int
   l_version: int
   l_flags: int
-Elf32_Lib.register_fields([('l_name', Elf32_Word, 0), ('l_time_stamp', Elf32_Word, 4), ('l_checksum', Elf32_Word, 8), ('l_version', Elf32_Word, 12), ('l_flags', Elf32_Word, 16)])
+
+
+Elf32_Lib.register_fields([
+  ("l_name", Elf32_Word, 0),
+  ("l_time_stamp", Elf32_Word, 4),
+  ("l_checksum", Elf32_Word, 8),
+  ("l_version", Elf32_Word, 12),
+  ("l_flags", Elf32_Word, 16),
+])
+
+
 @c.record
 class Elf64_Lib(c.Struct):
   SIZE = 20
@@ -598,8 +956,18 @@ class Elf64_Lib(c.Struct):
   l_checksum: int
   l_version: int
   l_flags: int
-Elf64_Lib.register_fields([('l_name', Elf64_Word, 0), ('l_time_stamp', Elf64_Word, 4), ('l_checksum', Elf64_Word, 8), ('l_version', Elf64_Word, 12), ('l_flags', Elf64_Word, 16)])
+
+
+Elf64_Lib.register_fields([
+  ("l_name", Elf64_Word, 0),
+  ("l_time_stamp", Elf64_Word, 4),
+  ("l_checksum", Elf64_Word, 8),
+  ("l_version", Elf64_Word, 12),
+  ("l_flags", Elf64_Word, 16),
+])
 Elf32_Conflict: TypeAlias = ctypes.c_uint32
+
+
 @c.record
 class Elf_MIPS_ABIFlags_v0(c.Struct):
   SIZE = 24
@@ -614,8 +982,32 @@ class Elf_MIPS_ABIFlags_v0(c.Struct):
   ases: int
   flags1: int
   flags2: int
-Elf_MIPS_ABIFlags_v0.register_fields([('version', Elf32_Half, 0), ('isa_level', ctypes.c_ubyte, 2), ('isa_rev', ctypes.c_ubyte, 3), ('gpr_size', ctypes.c_ubyte, 4), ('cpr1_size', ctypes.c_ubyte, 5), ('cpr2_size', ctypes.c_ubyte, 6), ('fp_abi', ctypes.c_ubyte, 7), ('isa_ext', Elf32_Word, 8), ('ases', Elf32_Word, 12), ('flags1', Elf32_Word, 16), ('flags2', Elf32_Word, 20)])
-_anonenum0: dict[int, str] = {(Val_GNU_MIPS_ABI_FP_ANY:=0): 'Val_GNU_MIPS_ABI_FP_ANY', (Val_GNU_MIPS_ABI_FP_DOUBLE:=1): 'Val_GNU_MIPS_ABI_FP_DOUBLE', (Val_GNU_MIPS_ABI_FP_SINGLE:=2): 'Val_GNU_MIPS_ABI_FP_SINGLE', (Val_GNU_MIPS_ABI_FP_SOFT:=3): 'Val_GNU_MIPS_ABI_FP_SOFT', (Val_GNU_MIPS_ABI_FP_OLD_64:=4): 'Val_GNU_MIPS_ABI_FP_OLD_64', (Val_GNU_MIPS_ABI_FP_XX:=5): 'Val_GNU_MIPS_ABI_FP_XX', (Val_GNU_MIPS_ABI_FP_64:=6): 'Val_GNU_MIPS_ABI_FP_64', (Val_GNU_MIPS_ABI_FP_64A:=7): 'Val_GNU_MIPS_ABI_FP_64A', (Val_GNU_MIPS_ABI_FP_MAX:=7): 'Val_GNU_MIPS_ABI_FP_MAX'}
+
+
+Elf_MIPS_ABIFlags_v0.register_fields([
+  ("version", Elf32_Half, 0),
+  ("isa_level", ctypes.c_ubyte, 2),
+  ("isa_rev", ctypes.c_ubyte, 3),
+  ("gpr_size", ctypes.c_ubyte, 4),
+  ("cpr1_size", ctypes.c_ubyte, 5),
+  ("cpr2_size", ctypes.c_ubyte, 6),
+  ("fp_abi", ctypes.c_ubyte, 7),
+  ("isa_ext", Elf32_Word, 8),
+  ("ases", Elf32_Word, 12),
+  ("flags1", Elf32_Word, 16),
+  ("flags2", Elf32_Word, 20),
+])
+_anonenum0: dict[int, str] = {
+  (Val_GNU_MIPS_ABI_FP_ANY := 0): "Val_GNU_MIPS_ABI_FP_ANY",
+  (Val_GNU_MIPS_ABI_FP_DOUBLE := 1): "Val_GNU_MIPS_ABI_FP_DOUBLE",
+  (Val_GNU_MIPS_ABI_FP_SINGLE := 2): "Val_GNU_MIPS_ABI_FP_SINGLE",
+  (Val_GNU_MIPS_ABI_FP_SOFT := 3): "Val_GNU_MIPS_ABI_FP_SOFT",
+  (Val_GNU_MIPS_ABI_FP_OLD_64 := 4): "Val_GNU_MIPS_ABI_FP_OLD_64",
+  (Val_GNU_MIPS_ABI_FP_XX := 5): "Val_GNU_MIPS_ABI_FP_XX",
+  (Val_GNU_MIPS_ABI_FP_64 := 6): "Val_GNU_MIPS_ABI_FP_64",
+  (Val_GNU_MIPS_ABI_FP_64A := 7): "Val_GNU_MIPS_ABI_FP_64A",
+  (Val_GNU_MIPS_ABI_FP_MAX := 7): "Val_GNU_MIPS_ABI_FP_MAX",
+}
 ssize_t: TypeAlias = ctypes.c_int64
 gid_t: TypeAlias = ctypes.c_uint32
 uid_t: TypeAlias = ctypes.c_uint32
@@ -624,110 +1016,149 @@ useconds_t: TypeAlias = ctypes.c_uint32
 pid_t: TypeAlias = ctypes.c_int32
 intptr_t: TypeAlias = ctypes.c_int64
 socklen_t: TypeAlias = ctypes.c_uint32
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def access(__name:c.POINTER[ctypes.c_char], __type:int) -> int: ...
+def access(__name: c.POINTER[ctypes.c_char], __type: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def euidaccess(__name:c.POINTER[ctypes.c_char], __type:int) -> int: ...
+def euidaccess(__name: c.POINTER[ctypes.c_char], __type: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def eaccess(__name:c.POINTER[ctypes.c_char], __type:int) -> int: ...
-@dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[c.POINTER[ctypes.c_char], Literal[0]], c.Array[c.POINTER[ctypes.c_char], Literal[0]], ctypes.c_int32)
-def execveat(__fd:int, __path:c.POINTER[ctypes.c_char], __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp:c.Array[c.POINTER[ctypes.c_char], Literal[0]], __flags:int) -> int: ...
+def eaccess(__name: c.POINTER[ctypes.c_char], __type: int) -> int: ...
+@dll.bind(
+  ctypes.c_int32,
+  ctypes.c_int32,
+  c.POINTER[ctypes.c_char],
+  c.Array[c.POINTER[ctypes.c_char], Literal[0]],
+  c.Array[c.POINTER[ctypes.c_char], Literal[0]],
+  ctypes.c_int32,
+)
+def execveat(
+  __fd: int,
+  __path: c.POINTER[ctypes.c_char],
+  __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]],
+  __envp: c.Array[c.POINTER[ctypes.c_char], Literal[0]],
+  __flags: int,
+) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, ctypes.c_int32)
-def faccessat(__fd:int, __file:c.POINTER[ctypes.c_char], __type:int, __flag:int) -> int: ...
+def faccessat(__fd: int, __file: c.POINTER[ctypes.c_char], __type: int, __flag: int) -> int: ...
 @dll.bind(ctypes.c_int64, ctypes.c_int32, ctypes.c_int64, ctypes.c_int32)
-def lseek(__fd:int, __offset:ctypes.c_int64, __whence:int) -> ctypes.c_int64: ...
+def lseek(__fd: int, __offset: ctypes.c_int64, __whence: int) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int64, ctypes.c_int32, ctypes.c_int64, ctypes.c_int32)
-def lseek64(__fd:int, __offset:ctypes.c_int64, __whence:int) -> ctypes.c_int64: ...
+def lseek64(__fd: int, __offset: ctypes.c_int64, __whence: int) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def close(__fd:int) -> int: ...
+def close(__fd: int) -> int: ...
 @dll.bind(None, ctypes.c_int32)
-def closefrom(__lowfd:int) -> None: ...
+def closefrom(__lowfd: int) -> None: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t)
-def read(__fd:int, __buf:ctypes.c_void_p, __nbytes:size_t) -> ssize_t: ...
+def read(__fd: int, __buf: ctypes.c_void_p, __nbytes: size_t) -> ssize_t: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t)
-def write(__fd:int, __buf:ctypes.c_void_p, __n:size_t) -> ssize_t: ...
+def write(__fd: int, __buf: ctypes.c_void_p, __n: size_t) -> ssize_t: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int64)
-def pread(__fd:int, __buf:ctypes.c_void_p, __nbytes:size_t, __offset:ctypes.c_int64) -> ssize_t: ...
+def pread(__fd: int, __buf: ctypes.c_void_p, __nbytes: size_t, __offset: ctypes.c_int64) -> ssize_t: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int64)
-def pwrite(__fd:int, __buf:ctypes.c_void_p, __n:size_t, __offset:ctypes.c_int64) -> ssize_t: ...
+def pwrite(__fd: int, __buf: ctypes.c_void_p, __n: size_t, __offset: ctypes.c_int64) -> ssize_t: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int64)
-def pread64(__fd:int, __buf:ctypes.c_void_p, __nbytes:size_t, __offset:ctypes.c_int64) -> ssize_t: ...
+def pread64(__fd: int, __buf: ctypes.c_void_p, __nbytes: size_t, __offset: ctypes.c_int64) -> ssize_t: ...
 @dll.bind(ssize_t, ctypes.c_int32, ctypes.c_void_p, size_t, ctypes.c_int64)
-def pwrite64(__fd:int, __buf:ctypes.c_void_p, __n:size_t, __offset:ctypes.c_int64) -> ssize_t: ...
+def pwrite64(__fd: int, __buf: ctypes.c_void_p, __n: size_t, __offset: ctypes.c_int64) -> ssize_t: ...
 @dll.bind(ctypes.c_int32, c.Array[ctypes.c_int32, Literal[2]])
-def pipe(__pipedes:c.Array[ctypes.c_int32, Literal[2]]) -> int: ...
+def pipe(__pipedes: c.Array[ctypes.c_int32, Literal[2]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.Array[ctypes.c_int32, Literal[2]], ctypes.c_int32)
-def pipe2(__pipedes:c.Array[ctypes.c_int32, Literal[2]], __flags:int) -> int: ...
+def pipe2(__pipedes: c.Array[ctypes.c_int32, Literal[2]], __flags: int) -> int: ...
 @dll.bind(ctypes.c_uint32, ctypes.c_uint32)
-def alarm(__seconds:int) -> int: ...
+def alarm(__seconds: int) -> int: ...
 @dll.bind(ctypes.c_uint32, ctypes.c_uint32)
-def sleep(__seconds:int) -> int: ...
+def sleep(__seconds: int) -> int: ...
+
+
 __useconds_t: TypeAlias = ctypes.c_uint32
+
+
 @dll.bind(ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
-def ualarm(__value:ctypes.c_uint32, __interval:ctypes.c_uint32) -> ctypes.c_uint32: ...
+def ualarm(__value: ctypes.c_uint32, __interval: ctypes.c_uint32) -> ctypes.c_uint32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def usleep(__useconds:ctypes.c_uint32) -> int: ...
+def usleep(__useconds: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32)
 def pause() -> int: ...
+
+
 __uid_t: TypeAlias = ctypes.c_uint32
 __gid_t: TypeAlias = ctypes.c_uint32
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_uint32, ctypes.c_uint32)
-def chown(__file:c.POINTER[ctypes.c_char], __owner:ctypes.c_uint32, __group:ctypes.c_uint32) -> int: ...
+def chown(__file: c.POINTER[ctypes.c_char], __owner: ctypes.c_uint32, __group: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32)
-def fchown(__fd:int, __owner:ctypes.c_uint32, __group:ctypes.c_uint32) -> int: ...
+def fchown(__fd: int, __owner: ctypes.c_uint32, __group: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_uint32, ctypes.c_uint32)
-def lchown(__file:c.POINTER[ctypes.c_char], __owner:ctypes.c_uint32, __group:ctypes.c_uint32) -> int: ...
+def lchown(__file: c.POINTER[ctypes.c_char], __owner: ctypes.c_uint32, __group: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32)
-def fchownat(__fd:int, __file:c.POINTER[ctypes.c_char], __owner:ctypes.c_uint32, __group:ctypes.c_uint32, __flag:int) -> int: ...
+def fchownat(__fd: int, __file: c.POINTER[ctypes.c_char], __owner: ctypes.c_uint32, __group: ctypes.c_uint32, __flag: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def chdir(__path:c.POINTER[ctypes.c_char]) -> int: ...
+def chdir(__path: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def fchdir(__fd:int) -> int: ...
+def fchdir(__fd: int) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def getcwd(__buf:c.POINTER[ctypes.c_char], __size:size_t) -> c.POINTER[ctypes.c_char]: ...
+def getcwd(__buf: c.POINTER[ctypes.c_char], __size: size_t) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char])
 def get_current_dir_name() -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def getwd(__buf:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def getwd(__buf: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def dup(__fd:int) -> int: ...
+def dup(__fd: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
-def dup2(__fd:int, __fd2:int) -> int: ...
+def dup2(__fd: int, __fd2: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
-def dup3(__fd:int, __fd2:int, __flags:int) -> int: ...
-try: __environ = c.POINTER[c.POINTER[ctypes.c_char]].in_dll(dll, '__environ') # type: ignore
-except (ValueError,AttributeError): pass
-try: environ = c.POINTER[c.POINTER[ctypes.c_char]].in_dll(dll, 'environ') # type: ignore
-except (ValueError,AttributeError): pass
+def dup3(__fd: int, __fd2: int, __flags: int) -> int: ...
+
+
+try:
+  __environ = c.POINTER[c.POINTER[ctypes.c_char]].in_dll(dll, "__environ")  # type: ignore
+except (ValueError, AttributeError):
+  pass
+try:
+  environ = c.POINTER[c.POINTER[ctypes.c_char]].in_dll(dll, "environ")  # type: ignore
+except (ValueError, AttributeError):
+  pass
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[c.POINTER[ctypes.c_char], Literal[0]], c.Array[c.POINTER[ctypes.c_char], Literal[0]])
-def execve(__path:c.POINTER[ctypes.c_char], __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp:c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
+def execve(
+  __path: c.POINTER[ctypes.c_char], __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp: c.Array[c.POINTER[ctypes.c_char], Literal[0]]
+) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.Array[c.POINTER[ctypes.c_char], Literal[0]], c.Array[c.POINTER[ctypes.c_char], Literal[0]])
-def fexecve(__fd:int, __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp:c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
+def fexecve(__fd: int, __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp: c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[c.POINTER[ctypes.c_char], Literal[0]])
-def execv(__path:c.POINTER[ctypes.c_char], __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
+def execv(__path: c.POINTER[ctypes.c_char], __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def execle(__path:c.POINTER[ctypes.c_char], __arg:c.POINTER[ctypes.c_char]) -> int: ...
+def execle(__path: c.POINTER[ctypes.c_char], __arg: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def execl(__path:c.POINTER[ctypes.c_char], __arg:c.POINTER[ctypes.c_char]) -> int: ...
+def execl(__path: c.POINTER[ctypes.c_char], __arg: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[c.POINTER[ctypes.c_char], Literal[0]])
-def execvp(__file:c.POINTER[ctypes.c_char], __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
+def execvp(__file: c.POINTER[ctypes.c_char], __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def execlp(__file:c.POINTER[ctypes.c_char], __arg:c.POINTER[ctypes.c_char]) -> int: ...
+def execlp(__file: c.POINTER[ctypes.c_char], __arg: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[c.POINTER[ctypes.c_char], Literal[0]], c.Array[c.POINTER[ctypes.c_char], Literal[0]])
-def execvpe(__file:c.POINTER[ctypes.c_char], __argv:c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp:c.Array[c.POINTER[ctypes.c_char], Literal[0]]) -> int: ...
+def execvpe(
+  __file: c.POINTER[ctypes.c_char], __argv: c.Array[c.POINTER[ctypes.c_char], Literal[0]], __envp: c.Array[c.POINTER[ctypes.c_char], Literal[0]]
+) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def nice(__inc:int) -> int: ...
+def nice(__inc: int) -> int: ...
 @dll.bind(None, ctypes.c_int32)
-def _exit(__status:int) -> None: ...
+def _exit(__status: int) -> None: ...
 @dll.bind(ctypes.c_int64, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def pathconf(__path:c.POINTER[ctypes.c_char], __name:int) -> int: ...
+def pathconf(__path: c.POINTER[ctypes.c_char], __name: int) -> int: ...
 @dll.bind(ctypes.c_int64, ctypes.c_int32, ctypes.c_int32)
-def fpathconf(__fd:int, __name:int) -> int: ...
+def fpathconf(__fd: int, __name: int) -> int: ...
 @dll.bind(ctypes.c_int64, ctypes.c_int32)
-def sysconf(__name:int) -> int: ...
+def sysconf(__name: int) -> int: ...
 @dll.bind(size_t, ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def confstr(__name:int, __buf:c.POINTER[ctypes.c_char], __len:size_t) -> size_t: ...
+def confstr(__name: int, __buf: c.POINTER[ctypes.c_char], __len: size_t) -> size_t: ...
+
+
 __pid_t: TypeAlias = ctypes.c_int32
+
+
 @dll.bind(ctypes.c_int32)
 def getpid() -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32)
@@ -735,17 +1166,17 @@ def getppid() -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32)
 def getpgrp() -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def __getpgid(__pid:ctypes.c_int32) -> ctypes.c_int32: ...
+def __getpgid(__pid: ctypes.c_int32) -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def getpgid(__pid:ctypes.c_int32) -> ctypes.c_int32: ...
+def getpgid(__pid: ctypes.c_int32) -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
-def setpgid(__pid:ctypes.c_int32, __pgid:ctypes.c_int32) -> int: ...
+def setpgid(__pid: ctypes.c_int32, __pgid: ctypes.c_int32) -> int: ...
 @dll.bind(ctypes.c_int32)
 def setpgrp() -> int: ...
 @dll.bind(ctypes.c_int32)
 def setsid() -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def getsid(__pid:ctypes.c_int32) -> ctypes.c_int32: ...
+def getsid(__pid: ctypes.c_int32) -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_uint32)
 def getuid() -> ctypes.c_uint32: ...
 @dll.bind(ctypes.c_uint32)
@@ -755,29 +1186,29 @@ def getgid() -> ctypes.c_uint32: ...
 @dll.bind(ctypes.c_uint32)
 def getegid() -> ctypes.c_uint32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.Array[ctypes.c_uint32, Literal[0]])
-def getgroups(__size:int, __list:c.Array[ctypes.c_uint32, Literal[0]]) -> int: ...
+def getgroups(__size: int, __list: c.Array[ctypes.c_uint32, Literal[0]]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def group_member(__gid:ctypes.c_uint32) -> int: ...
+def group_member(__gid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def setuid(__uid:ctypes.c_uint32) -> int: ...
+def setuid(__uid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32)
-def setreuid(__ruid:ctypes.c_uint32, __euid:ctypes.c_uint32) -> int: ...
+def setreuid(__ruid: ctypes.c_uint32, __euid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def seteuid(__uid:ctypes.c_uint32) -> int: ...
+def seteuid(__uid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def setgid(__gid:ctypes.c_uint32) -> int: ...
+def setgid(__gid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32)
-def setregid(__rgid:ctypes.c_uint32, __egid:ctypes.c_uint32) -> int: ...
+def setregid(__rgid: ctypes.c_uint32, __egid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32)
-def setegid(__gid:ctypes.c_uint32) -> int: ...
+def setegid(__gid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_uint32], c.POINTER[ctypes.c_uint32], c.POINTER[ctypes.c_uint32])
-def getresuid(__ruid:c.POINTER[ctypes.c_uint32], __euid:c.POINTER[ctypes.c_uint32], __suid:c.POINTER[ctypes.c_uint32]) -> int: ...
+def getresuid(__ruid: c.POINTER[ctypes.c_uint32], __euid: c.POINTER[ctypes.c_uint32], __suid: c.POINTER[ctypes.c_uint32]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_uint32], c.POINTER[ctypes.c_uint32], c.POINTER[ctypes.c_uint32])
-def getresgid(__rgid:c.POINTER[ctypes.c_uint32], __egid:c.POINTER[ctypes.c_uint32], __sgid:c.POINTER[ctypes.c_uint32]) -> int: ...
+def getresgid(__rgid: c.POINTER[ctypes.c_uint32], __egid: c.POINTER[ctypes.c_uint32], __sgid: c.POINTER[ctypes.c_uint32]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
-def setresuid(__ruid:ctypes.c_uint32, __euid:ctypes.c_uint32, __suid:ctypes.c_uint32) -> int: ...
+def setresuid(__ruid: ctypes.c_uint32, __euid: ctypes.c_uint32, __suid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
-def setresgid(__rgid:ctypes.c_uint32, __egid:ctypes.c_uint32, __sgid:ctypes.c_uint32) -> int: ...
+def setresgid(__rgid: ctypes.c_uint32, __egid: ctypes.c_uint32, __sgid: ctypes.c_uint32) -> int: ...
 @dll.bind(ctypes.c_int32)
 def fork() -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32)
@@ -785,61 +1216,61 @@ def vfork() -> int: ...
 @dll.bind(ctypes.c_int32)
 def _Fork() -> ctypes.c_int32: ...
 @dll.bind(c.POINTER[ctypes.c_char], ctypes.c_int32)
-def ttyname(__fd:int) -> c.POINTER[ctypes.c_char]: ...
+def ttyname(__fd: int) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def ttyname_r(__fd:int, __buf:c.POINTER[ctypes.c_char], __buflen:size_t) -> int: ...
+def ttyname_r(__fd: int, __buf: c.POINTER[ctypes.c_char], __buflen: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def isatty(__fd:int) -> int: ...
+def isatty(__fd: int) -> int: ...
 @dll.bind(ctypes.c_int32)
 def ttyslot() -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def link(__from:c.POINTER[ctypes.c_char], __to:c.POINTER[ctypes.c_char]) -> int: ...
+def link(__from: c.POINTER[ctypes.c_char], __to: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def linkat(__fromfd:int, __from:c.POINTER[ctypes.c_char], __tofd:int, __to:c.POINTER[ctypes.c_char], __flags:int) -> int: ...
+def linkat(__fromfd: int, __from: c.POINTER[ctypes.c_char], __tofd: int, __to: c.POINTER[ctypes.c_char], __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def symlink(__from:c.POINTER[ctypes.c_char], __to:c.POINTER[ctypes.c_char]) -> int: ...
+def symlink(__from: c.POINTER[ctypes.c_char], __to: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ssize_t, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def readlink(__path:c.POINTER[ctypes.c_char], __buf:c.POINTER[ctypes.c_char], __len:size_t) -> ssize_t: ...
+def readlink(__path: c.POINTER[ctypes.c_char], __buf: c.POINTER[ctypes.c_char], __len: size_t) -> ssize_t: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[ctypes.c_char])
-def symlinkat(__from:c.POINTER[ctypes.c_char], __tofd:int, __to:c.POINTER[ctypes.c_char]) -> int: ...
+def symlinkat(__from: c.POINTER[ctypes.c_char], __tofd: int, __to: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ssize_t, ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], size_t)
-def readlinkat(__fd:int, __path:c.POINTER[ctypes.c_char], __buf:c.POINTER[ctypes.c_char], __len:size_t) -> ssize_t: ...
+def readlinkat(__fd: int, __path: c.POINTER[ctypes.c_char], __buf: c.POINTER[ctypes.c_char], __len: size_t) -> ssize_t: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def unlink(__name:c.POINTER[ctypes.c_char]) -> int: ...
+def unlink(__name: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32)
-def unlinkat(__fd:int, __name:c.POINTER[ctypes.c_char], __flag:int) -> int: ...
+def unlinkat(__fd: int, __name: c.POINTER[ctypes.c_char], __flag: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def rmdir(__path:c.POINTER[ctypes.c_char]) -> int: ...
+def rmdir(__path: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def tcgetpgrp(__fd:int) -> ctypes.c_int32: ...
+def tcgetpgrp(__fd: int) -> ctypes.c_int32: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
-def tcsetpgrp(__fd:int, __pgrp_id:ctypes.c_int32) -> int: ...
+def tcsetpgrp(__fd: int, __pgrp_id: ctypes.c_int32) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char])
 def getlogin() -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def getlogin_r(__name:c.POINTER[ctypes.c_char], __name_len:size_t) -> int: ...
+def getlogin_r(__name: c.POINTER[ctypes.c_char], __name_len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def setlogin(__name:c.POINTER[ctypes.c_char]) -> int: ...
+def setlogin(__name: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[ctypes.c_char])
-def getopt(___argc:int, ___argv:c.POINTER[c.POINTER[ctypes.c_char]], __shortopts:c.POINTER[ctypes.c_char]) -> int: ...
+def getopt(___argc: int, ___argv: c.POINTER[c.POINTER[ctypes.c_char]], __shortopts: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def gethostname(__name:c.POINTER[ctypes.c_char], __len:size_t) -> int: ...
+def gethostname(__name: c.POINTER[ctypes.c_char], __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def sethostname(__name:c.POINTER[ctypes.c_char], __len:size_t) -> int: ...
+def sethostname(__name: c.POINTER[ctypes.c_char], __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int64)
-def sethostid(__id:int) -> int: ...
+def sethostid(__id: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def getdomainname(__name:c.POINTER[ctypes.c_char], __len:size_t) -> int: ...
+def getdomainname(__name: c.POINTER[ctypes.c_char], __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t)
-def setdomainname(__name:c.POINTER[ctypes.c_char], __len:size_t) -> int: ...
+def setdomainname(__name: c.POINTER[ctypes.c_char], __len: size_t) -> int: ...
 @dll.bind(ctypes.c_int32)
 def vhangup() -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def revoke(__file:c.POINTER[ctypes.c_char]) -> int: ...
+def revoke(__file: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_uint16], size_t, size_t, ctypes.c_uint32)
-def profil(__sample_buffer:c.POINTER[ctypes.c_uint16], __size:size_t, __offset:size_t, __scale:int) -> int: ...
+def profil(__sample_buffer: c.POINTER[ctypes.c_uint16], __size: size_t, __offset: size_t, __scale: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def acct(__name:c.POINTER[ctypes.c_char]) -> int: ...
+def acct(__name: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char])
 def getusershell() -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(None)
@@ -847,15 +1278,15 @@ def endusershell() -> None: ...
 @dll.bind(None)
 def setusershell() -> None: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32)
-def daemon(__nochdir:int, __noclose:int) -> int: ...
+def daemon(__nochdir: int, __noclose: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def chroot(__path:c.POINTER[ctypes.c_char]) -> int: ...
+def chroot(__path: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def getpass(__prompt:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def getpass(__prompt: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def fsync(__fd:int) -> int: ...
+def fsync(__fd: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def syncfs(__fd:int) -> int: ...
+def syncfs(__fd: int) -> int: ...
 @dll.bind(ctypes.c_int64)
 def gethostid() -> int: ...
 @dll.bind(None)
@@ -865,37 +1296,41 @@ def getpagesize() -> int: ...
 @dll.bind(ctypes.c_int32)
 def getdtablesize() -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int64)
-def truncate(__file:c.POINTER[ctypes.c_char], __length:ctypes.c_int64) -> int: ...
+def truncate(__file: c.POINTER[ctypes.c_char], __length: ctypes.c_int64) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int64)
-def truncate64(__file:c.POINTER[ctypes.c_char], __length:ctypes.c_int64) -> int: ...
+def truncate64(__file: c.POINTER[ctypes.c_char], __length: ctypes.c_int64) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def ftruncate(__fd:int, __length:ctypes.c_int64) -> int: ...
+def ftruncate(__fd: int, __length: ctypes.c_int64) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def ftruncate64(__fd:int, __length:ctypes.c_int64) -> int: ...
+def ftruncate64(__fd: int, __length: ctypes.c_int64) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p)
-def brk(__addr:ctypes.c_void_p) -> int: ...
+def brk(__addr: ctypes.c_void_p) -> int: ...
 @dll.bind(ctypes.c_void_p, intptr_t)
-def sbrk(__delta:intptr_t) -> ctypes.c_void_p: ...
+def sbrk(__delta: intptr_t) -> ctypes.c_void_p: ...
 @dll.bind(ctypes.c_int64, ctypes.c_int64)
-def syscall(__sysno:int) -> int: ...
+def syscall(__sysno: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def lockf(__fd:int, __cmd:int, __len:ctypes.c_int64) -> int: ...
+def lockf(__fd: int, __cmd: int, __len: ctypes.c_int64) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, ctypes.c_int32, ctypes.c_int64)
-def lockf64(__fd:int, __cmd:int, __len:ctypes.c_int64) -> int: ...
+def lockf64(__fd: int, __cmd: int, __len: ctypes.c_int64) -> int: ...
 @dll.bind(ssize_t, ctypes.c_int32, c.POINTER[ctypes.c_int64], ctypes.c_int32, c.POINTER[ctypes.c_int64], size_t, ctypes.c_uint32)
-def copy_file_range(__infd:int, __pinoff:c.POINTER[ctypes.c_int64], __outfd:int, __poutoff:c.POINTER[ctypes.c_int64], __length:size_t, __flags:int) -> ssize_t: ...
+def copy_file_range(
+  __infd: int, __pinoff: c.POINTER[ctypes.c_int64], __outfd: int, __poutoff: c.POINTER[ctypes.c_int64], __length: size_t, __flags: int
+) -> ssize_t: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def fdatasync(__fildes:int) -> int: ...
+def fdatasync(__fildes: int) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def crypt(__key:c.POINTER[ctypes.c_char], __salt:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def crypt(__key: c.POINTER[ctypes.c_char], __salt: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(None, ctypes.c_void_p, ctypes.c_void_p, ssize_t)
-def swab(__from:ctypes.c_void_p, __to:ctypes.c_void_p, __n:ssize_t) -> None: ...
+def swab(__from: ctypes.c_void_p, __to: ctypes.c_void_p, __n: ssize_t) -> None: ...
 @dll.bind(ctypes.c_int32, ctypes.c_void_p, size_t)
-def getentropy(__buffer:ctypes.c_void_p, __length:size_t) -> int: ...
+def getentropy(__buffer: ctypes.c_void_p, __length: size_t) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32)
-def close_range(__fd:int, __max_fd:int, __flags:int) -> int: ...
+def close_range(__fd: int, __max_fd: int, __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32)
 def gettid() -> ctypes.c_int32: ...
+
+
 @c.record
 class struct___va_list_tag(c.Struct):
   SIZE = 24
@@ -903,34 +1338,57 @@ class struct___va_list_tag(c.Struct):
   fp_offset: int
   overflow_arg_area: ctypes.c_void_p
   reg_save_area: ctypes.c_void_p
-struct___va_list_tag.register_fields([('gp_offset', ctypes.c_uint32, 0), ('fp_offset', ctypes.c_uint32, 4), ('overflow_arg_area', ctypes.c_void_p, 8), ('reg_save_area', ctypes.c_void_p, 16)])
+
+
+struct___va_list_tag.register_fields([
+  ("gp_offset", ctypes.c_uint32, 0),
+  ("fp_offset", ctypes.c_uint32, 4),
+  ("overflow_arg_area", ctypes.c_void_p, 8),
+  ("reg_save_area", ctypes.c_void_p, 16),
+])
 va_list: TypeAlias = c.Array[struct___va_list_tag, Literal[1]]
+
+
 @c.record
 class struct__G_fpos_t(c.Struct):
   SIZE = 16
   __pos: int
   __state: __mbstate_t
+
+
 fpos_t: TypeAlias = struct__G_fpos_t
+
+
 @c.record
 class __mbstate_t(c.Struct):
   SIZE = 8
   __count: int
   __value: __mbstate_t___value
+
+
 @c.record
 class __mbstate_t___value(c.Struct):
   SIZE = 4
   __wch: int
   __wchb: c.Array[ctypes.c_char, Literal[4]]
-__mbstate_t___value.register_fields([('__wch', ctypes.c_uint32, 0), ('__wchb', c.Array[ctypes.c_char, Literal[4]], 0)])
-__mbstate_t.register_fields([('__count', ctypes.c_int32, 0), ('__value', __mbstate_t___value, 4)])
-struct__G_fpos_t.register_fields([('__pos', ctypes.c_int64, 0), ('__state', __mbstate_t, 8)])
+
+
+__mbstate_t___value.register_fields([("__wch", ctypes.c_uint32, 0), ("__wchb", c.Array[ctypes.c_char, Literal[4]], 0)])
+__mbstate_t.register_fields([("__count", ctypes.c_int32, 0), ("__value", __mbstate_t___value, 4)])
+struct__G_fpos_t.register_fields([("__pos", ctypes.c_int64, 0), ("__state", __mbstate_t, 8)])
+
+
 @c.record
 class struct__G_fpos64_t(c.Struct):
   SIZE = 16
   __pos: int
   __state: __mbstate_t
+
+
 fpos64_t: TypeAlias = struct__G_fpos64_t
-struct__G_fpos64_t.register_fields([('__pos', ctypes.c_int64, 0), ('__state', __mbstate_t, 8)])
+struct__G_fpos64_t.register_fields([("__pos", ctypes.c_int64, 0), ("__state", __mbstate_t, 8)])
+
+
 @c.record
 class struct__IO_FILE(c.Struct):
   SIZE = 216
@@ -963,54 +1421,109 @@ class struct__IO_FILE(c.Struct):
   __pad5: int
   _mode: int
   _unused2: c.Array[ctypes.c_char, Literal[20]]
+
+
 FILE: TypeAlias = struct__IO_FILE
-class struct__IO_marker(c.Struct): pass
+
+
+class struct__IO_marker(c.Struct):
+  pass
+
+
 _IO_lock_t: TypeAlias = None
-class struct__IO_codecvt(c.Struct): pass
-class struct__IO_wide_data(c.Struct): pass
-struct__IO_FILE.register_fields([('_flags', ctypes.c_int32, 0), ('_IO_read_ptr', c.POINTER[ctypes.c_char], 8), ('_IO_read_end', c.POINTER[ctypes.c_char], 16), ('_IO_read_base', c.POINTER[ctypes.c_char], 24), ('_IO_write_base', c.POINTER[ctypes.c_char], 32), ('_IO_write_ptr', c.POINTER[ctypes.c_char], 40), ('_IO_write_end', c.POINTER[ctypes.c_char], 48), ('_IO_buf_base', c.POINTER[ctypes.c_char], 56), ('_IO_buf_end', c.POINTER[ctypes.c_char], 64), ('_IO_save_base', c.POINTER[ctypes.c_char], 72), ('_IO_backup_base', c.POINTER[ctypes.c_char], 80), ('_IO_save_end', c.POINTER[ctypes.c_char], 88), ('_markers', c.POINTER[struct__IO_marker], 96), ('_chain', c.POINTER[struct__IO_FILE], 104), ('_fileno', ctypes.c_int32, 112), ('_flags2', ctypes.c_int32, 116), ('_old_offset', ctypes.c_int64, 120), ('_cur_column', ctypes.c_uint16, 128), ('_vtable_offset', ctypes.c_byte, 130), ('_shortbuf', c.Array[ctypes.c_char, Literal[1]], 131), ('_lock', c.POINTER[_IO_lock_t], 136), ('_offset', ctypes.c_int64, 144), ('_codecvt', c.POINTER[struct__IO_codecvt], 152), ('_wide_data', c.POINTER[struct__IO_wide_data], 160), ('_freeres_list', c.POINTER[struct__IO_FILE], 168), ('_freeres_buf', ctypes.c_void_p, 176), ('__pad5', size_t, 184), ('_mode', ctypes.c_int32, 192), ('_unused2', c.Array[ctypes.c_char, Literal[20]], 196)])
-try: stdin = c.POINTER[FILE].in_dll(dll, 'stdin') # type: ignore
-except (ValueError,AttributeError): pass
-try: stdout = c.POINTER[FILE].in_dll(dll, 'stdout') # type: ignore
-except (ValueError,AttributeError): pass
-try: stderr = c.POINTER[FILE].in_dll(dll, 'stderr') # type: ignore
-except (ValueError,AttributeError): pass
+
+
+class struct__IO_codecvt(c.Struct):
+  pass
+
+
+class struct__IO_wide_data(c.Struct):
+  pass
+
+
+struct__IO_FILE.register_fields([
+  ("_flags", ctypes.c_int32, 0),
+  ("_IO_read_ptr", c.POINTER[ctypes.c_char], 8),
+  ("_IO_read_end", c.POINTER[ctypes.c_char], 16),
+  ("_IO_read_base", c.POINTER[ctypes.c_char], 24),
+  ("_IO_write_base", c.POINTER[ctypes.c_char], 32),
+  ("_IO_write_ptr", c.POINTER[ctypes.c_char], 40),
+  ("_IO_write_end", c.POINTER[ctypes.c_char], 48),
+  ("_IO_buf_base", c.POINTER[ctypes.c_char], 56),
+  ("_IO_buf_end", c.POINTER[ctypes.c_char], 64),
+  ("_IO_save_base", c.POINTER[ctypes.c_char], 72),
+  ("_IO_backup_base", c.POINTER[ctypes.c_char], 80),
+  ("_IO_save_end", c.POINTER[ctypes.c_char], 88),
+  ("_markers", c.POINTER[struct__IO_marker], 96),
+  ("_chain", c.POINTER[struct__IO_FILE], 104),
+  ("_fileno", ctypes.c_int32, 112),
+  ("_flags2", ctypes.c_int32, 116),
+  ("_old_offset", ctypes.c_int64, 120),
+  ("_cur_column", ctypes.c_uint16, 128),
+  ("_vtable_offset", ctypes.c_byte, 130),
+  ("_shortbuf", c.Array[ctypes.c_char, Literal[1]], 131),
+  ("_lock", c.POINTER[_IO_lock_t], 136),
+  ("_offset", ctypes.c_int64, 144),
+  ("_codecvt", c.POINTER[struct__IO_codecvt], 152),
+  ("_wide_data", c.POINTER[struct__IO_wide_data], 160),
+  ("_freeres_list", c.POINTER[struct__IO_FILE], 168),
+  ("_freeres_buf", ctypes.c_void_p, 176),
+  ("__pad5", size_t, 184),
+  ("_mode", ctypes.c_int32, 192),
+  ("_unused2", c.Array[ctypes.c_char, Literal[20]], 196),
+])
+try:
+  stdin = c.POINTER[FILE].in_dll(dll, "stdin")  # type: ignore
+except (ValueError, AttributeError):
+  pass
+try:
+  stdout = c.POINTER[FILE].in_dll(dll, "stdout")  # type: ignore
+except (ValueError, AttributeError):
+  pass
+try:
+  stderr = c.POINTER[FILE].in_dll(dll, "stderr")  # type: ignore
+except (ValueError, AttributeError):
+  pass
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def remove(__filename:c.POINTER[ctypes.c_char]) -> int: ...
+def remove(__filename: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def rename(__old:c.POINTER[ctypes.c_char], __new:c.POINTER[ctypes.c_char]) -> int: ...
+def rename(__old: c.POINTER[ctypes.c_char], __new: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[ctypes.c_char])
-def renameat(__oldfd:int, __old:c.POINTER[ctypes.c_char], __newfd:int, __new:c.POINTER[ctypes.c_char]) -> int: ...
+def renameat(__oldfd: int, __old: c.POINTER[ctypes.c_char], __newfd: int, __new: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[ctypes.c_char], ctypes.c_uint32)
-def renameat2(__oldfd:int, __old:c.POINTER[ctypes.c_char], __newfd:int, __new:c.POINTER[ctypes.c_char], __flags:int) -> int: ...
+def renameat2(__oldfd: int, __old: c.POINTER[ctypes.c_char], __newfd: int, __new: c.POINTER[ctypes.c_char], __flags: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fclose(__stream:c.POINTER[FILE]) -> int: ...
+def fclose(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(c.POINTER[FILE])
 def tmpfile() -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE])
 def tmpfile64() -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.Array[ctypes.c_char, Literal[20]])
-def tmpnam(_0:c.Array[ctypes.c_char, Literal[20]]) -> c.POINTER[ctypes.c_char]: ...
+def tmpnam(_0: c.Array[ctypes.c_char, Literal[20]]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.Array[ctypes.c_char, Literal[20]])
-def tmpnam_r(__s:c.Array[ctypes.c_char, Literal[20]]) -> c.POINTER[ctypes.c_char]: ...
+def tmpnam_r(__s: c.Array[ctypes.c_char, Literal[20]]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def tempnam(__dir:c.POINTER[ctypes.c_char], __pfx:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def tempnam(__dir: c.POINTER[ctypes.c_char], __pfx: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fflush(__stream:c.POINTER[FILE]) -> int: ...
+def fflush(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fflush_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def fflush_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32)
 def fcloseall() -> int: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def fopen(__filename:c.POINTER[ctypes.c_char], __modes:c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+def fopen(__filename: c.POINTER[ctypes.c_char], __modes: c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[FILE])
-def freopen(__filename:c.POINTER[ctypes.c_char], __modes:c.POINTER[ctypes.c_char], __stream:c.POINTER[FILE]) -> c.POINTER[FILE]: ...
+def freopen(__filename: c.POINTER[ctypes.c_char], __modes: c.POINTER[ctypes.c_char], __stream: c.POINTER[FILE]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def fopen64(__filename:c.POINTER[ctypes.c_char], __modes:c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+def fopen64(__filename: c.POINTER[ctypes.c_char], __modes: c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.POINTER[FILE])
-def freopen64(__filename:c.POINTER[ctypes.c_char], __modes:c.POINTER[ctypes.c_char], __stream:c.POINTER[FILE]) -> c.POINTER[FILE]: ...
+def freopen64(__filename: c.POINTER[ctypes.c_char], __modes: c.POINTER[ctypes.c_char], __stream: c.POINTER[FILE]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], ctypes.c_int32, c.POINTER[ctypes.c_char])
-def fdopen(__fd:int, __modes:c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+def fdopen(__fd: int, __modes: c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+
+
 @c.record
 class struct__IO_cookie_io_functions_t(c.Struct):
   SIZE = 32
@@ -1018,241 +1531,308 @@ class struct__IO_cookie_io_functions_t(c.Struct):
   write: c.CFUNCTYPE[ctypes.c_int64, [ctypes.c_void_p, c.POINTER[ctypes.c_char], ctypes.c_uint64]]
   seek: c.CFUNCTYPE[ctypes.c_int32, [ctypes.c_void_p, c.POINTER[ctypes.c_int64], ctypes.c_int32]]
   close: c.CFUNCTYPE[ctypes.c_int32, [ctypes.c_void_p]]
+
+
 cookie_io_functions_t: TypeAlias = struct__IO_cookie_io_functions_t
 cookie_read_function_t: TypeAlias = c.CFUNCTYPE[ctypes.c_int64, [ctypes.c_void_p, c.POINTER[ctypes.c_char], ctypes.c_uint64]]
 cookie_write_function_t: TypeAlias = c.CFUNCTYPE[ctypes.c_int64, [ctypes.c_void_p, c.POINTER[ctypes.c_char], ctypes.c_uint64]]
 cookie_seek_function_t: TypeAlias = c.CFUNCTYPE[ctypes.c_int32, [ctypes.c_void_p, c.POINTER[ctypes.c_int64], ctypes.c_int32]]
 cookie_close_function_t: TypeAlias = c.CFUNCTYPE[ctypes.c_int32, [ctypes.c_void_p]]
-struct__IO_cookie_io_functions_t.register_fields([('read', c.POINTER[cookie_read_function_t], 0), ('write', c.POINTER[cookie_write_function_t], 8), ('seek', c.POINTER[cookie_seek_function_t], 16), ('close', c.POINTER[cookie_close_function_t], 24)])
+struct__IO_cookie_io_functions_t.register_fields([
+  ("read", c.POINTER[cookie_read_function_t], 0),
+  ("write", c.POINTER[cookie_write_function_t], 8),
+  ("seek", c.POINTER[cookie_seek_function_t], 16),
+  ("close", c.POINTER[cookie_close_function_t], 24),
+])
+
+
 @dll.bind(c.POINTER[FILE], ctypes.c_void_p, c.POINTER[ctypes.c_char], cookie_io_functions_t)
-def fopencookie(__magic_cookie:ctypes.c_void_p, __modes:c.POINTER[ctypes.c_char], __io_funcs:cookie_io_functions_t) -> c.POINTER[FILE]: ...
+def fopencookie(__magic_cookie: ctypes.c_void_p, __modes: c.POINTER[ctypes.c_char], __io_funcs: cookie_io_functions_t) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], ctypes.c_void_p, size_t, c.POINTER[ctypes.c_char])
-def fmemopen(__s:ctypes.c_void_p, __len:size_t, __modes:c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+def fmemopen(__s: ctypes.c_void_p, __len: size_t, __modes: c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[size_t])
-def open_memstream(__bufloc:c.POINTER[c.POINTER[ctypes.c_char]], __sizeloc:c.POINTER[size_t]) -> c.POINTER[FILE]: ...
+def open_memstream(__bufloc: c.POINTER[c.POINTER[ctypes.c_char]], __sizeloc: c.POINTER[size_t]) -> c.POINTER[FILE]: ...
 @dll.bind(None, c.POINTER[FILE], c.POINTER[ctypes.c_char])
-def setbuf(__stream:c.POINTER[FILE], __buf:c.POINTER[ctypes.c_char]) -> None: ...
+def setbuf(__stream: c.POINTER[FILE], __buf: c.POINTER[ctypes.c_char]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[ctypes.c_char], ctypes.c_int32, size_t)
-def setvbuf(__stream:c.POINTER[FILE], __buf:c.POINTER[ctypes.c_char], __modes:int, __n:size_t) -> int: ...
+def setvbuf(__stream: c.POINTER[FILE], __buf: c.POINTER[ctypes.c_char], __modes: int, __n: size_t) -> int: ...
 @dll.bind(None, c.POINTER[FILE], c.POINTER[ctypes.c_char], size_t)
-def setbuffer(__stream:c.POINTER[FILE], __buf:c.POINTER[ctypes.c_char], __size:size_t) -> None: ...
+def setbuffer(__stream: c.POINTER[FILE], __buf: c.POINTER[ctypes.c_char], __size: size_t) -> None: ...
 @dll.bind(None, c.POINTER[FILE])
-def setlinebuf(__stream:c.POINTER[FILE]) -> None: ...
+def setlinebuf(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[ctypes.c_char])
-def fprintf(__stream:c.POINTER[FILE], __format:c.POINTER[ctypes.c_char]) -> int: ...
+def fprintf(__stream: c.POINTER[FILE], __format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def printf(__format:c.POINTER[ctypes.c_char]) -> int: ...
+def printf(__format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def sprintf(__s:c.POINTER[ctypes.c_char], __format:c.POINTER[ctypes.c_char]) -> int: ...
+def sprintf(__s: c.POINTER[ctypes.c_char], __format: c.POINTER[ctypes.c_char]) -> int: ...
+
+
 __gnuc_va_list: TypeAlias = c.Array[struct___va_list_tag, Literal[1]]
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vfprintf(__s:c.POINTER[FILE], __format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vfprintf(__s: c.POINTER[FILE], __format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vprintf(__format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vprintf(__format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vsprintf(__s:c.POINTER[ctypes.c_char], __format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vsprintf(__s: c.POINTER[ctypes.c_char], __format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t, c.POINTER[ctypes.c_char])
-def snprintf(__s:c.POINTER[ctypes.c_char], __maxlen:size_t, __format:c.POINTER[ctypes.c_char]) -> int: ...
+def snprintf(__s: c.POINTER[ctypes.c_char], __maxlen: size_t, __format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], size_t, c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vsnprintf(__s:c.POINTER[ctypes.c_char], __maxlen:size_t, __format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vsnprintf(
+  __s: c.POINTER[ctypes.c_char], __maxlen: size_t, __format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]
+) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vasprintf(__ptr:c.POINTER[c.POINTER[ctypes.c_char]], __f:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vasprintf(__ptr: c.POINTER[c.POINTER[ctypes.c_char]], __f: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[ctypes.c_char])
-def __asprintf(__ptr:c.POINTER[c.POINTER[ctypes.c_char]], __fmt:c.POINTER[ctypes.c_char]) -> int: ...
+def __asprintf(__ptr: c.POINTER[c.POINTER[ctypes.c_char]], __fmt: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[ctypes.c_char])
-def asprintf(__ptr:c.POINTER[c.POINTER[ctypes.c_char]], __fmt:c.POINTER[ctypes.c_char]) -> int: ...
+def asprintf(__ptr: c.POINTER[c.POINTER[ctypes.c_char]], __fmt: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vdprintf(__fd:int, __fmt:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vdprintf(__fd: int, __fmt: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[ctypes.c_char])
-def dprintf(__fd:int, __fmt:c.POINTER[ctypes.c_char]) -> int: ...
+def dprintf(__fd: int, __fmt: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[ctypes.c_char])
-def fscanf(__stream:c.POINTER[FILE], __format:c.POINTER[ctypes.c_char]) -> int: ...
+def fscanf(__stream: c.POINTER[FILE], __format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def scanf(__format:c.POINTER[ctypes.c_char]) -> int: ...
+def scanf(__format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def sscanf(__s:c.POINTER[ctypes.c_char], __format:c.POINTER[ctypes.c_char]) -> int: ...
+def sscanf(__s: c.POINTER[ctypes.c_char], __format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vfscanf(__s:c.POINTER[FILE], __format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vfscanf(__s: c.POINTER[FILE], __format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vscanf(__format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vscanf(__format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def vsscanf(__s:c.POINTER[ctypes.c_char], __format:c.POINTER[ctypes.c_char], __arg:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def vsscanf(__s: c.POINTER[ctypes.c_char], __format: c.POINTER[ctypes.c_char], __arg: c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fgetc(__stream:c.POINTER[FILE]) -> int: ...
+def fgetc(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def getc(__stream:c.POINTER[FILE]) -> int: ...
+def getc(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32)
 def getchar() -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def getc_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def getc_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32)
 def getchar_unlocked() -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fgetc_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def fgetc_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def fputc(__c:int, __stream:c.POINTER[FILE]) -> int: ...
+def fputc(__c: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def putc(__c:int, __stream:c.POINTER[FILE]) -> int: ...
+def putc(__c: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def putchar(__c:int) -> int: ...
+def putchar(__c: int) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def fputc_unlocked(__c:int, __stream:c.POINTER[FILE]) -> int: ...
+def fputc_unlocked(__c: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def putc_unlocked(__c:int, __stream:c.POINTER[FILE]) -> int: ...
+def putc_unlocked(__c: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32)
-def putchar_unlocked(__c:int) -> int: ...
+def putchar_unlocked(__c: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def getw(__stream:c.POINTER[FILE]) -> int: ...
+def getw(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def putw(__w:int, __stream:c.POINTER[FILE]) -> int: ...
+def putw(__w: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[FILE])
-def fgets(__s:c.POINTER[ctypes.c_char], __n:int, __stream:c.POINTER[FILE]) -> c.POINTER[ctypes.c_char]: ...
+def fgets(__s: c.POINTER[ctypes.c_char], __n: int, __stream: c.POINTER[FILE]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char], ctypes.c_int32, c.POINTER[FILE])
-def fgets_unlocked(__s:c.POINTER[ctypes.c_char], __n:int, __stream:c.POINTER[FILE]) -> c.POINTER[ctypes.c_char]: ...
+def fgets_unlocked(__s: c.POINTER[ctypes.c_char], __n: int, __stream: c.POINTER[FILE]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(ctypes.c_int64, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[size_t], ctypes.c_int32, c.POINTER[FILE])
-def __getdelim(__lineptr:c.POINTER[c.POINTER[ctypes.c_char]], __n:c.POINTER[size_t], __delimiter:int, __stream:c.POINTER[FILE]) -> ctypes.c_int64: ...
+def __getdelim(
+  __lineptr: c.POINTER[c.POINTER[ctypes.c_char]], __n: c.POINTER[size_t], __delimiter: int, __stream: c.POINTER[FILE]
+) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int64, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[size_t], ctypes.c_int32, c.POINTER[FILE])
-def getdelim(__lineptr:c.POINTER[c.POINTER[ctypes.c_char]], __n:c.POINTER[size_t], __delimiter:int, __stream:c.POINTER[FILE]) -> ctypes.c_int64: ...
+def getdelim(
+  __lineptr: c.POINTER[c.POINTER[ctypes.c_char]], __n: c.POINTER[size_t], __delimiter: int, __stream: c.POINTER[FILE]
+) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int64, c.POINTER[c.POINTER[ctypes.c_char]], c.POINTER[size_t], c.POINTER[FILE])
-def getline(__lineptr:c.POINTER[c.POINTER[ctypes.c_char]], __n:c.POINTER[size_t], __stream:c.POINTER[FILE]) -> ctypes.c_int64: ...
+def getline(__lineptr: c.POINTER[c.POINTER[ctypes.c_char]], __n: c.POINTER[size_t], __stream: c.POINTER[FILE]) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[FILE])
-def fputs(__s:c.POINTER[ctypes.c_char], __stream:c.POINTER[FILE]) -> int: ...
+def fputs(__s: c.POINTER[ctypes.c_char], __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def puts(__s:c.POINTER[ctypes.c_char]) -> int: ...
+def puts(__s: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[FILE])
-def ungetc(__c:int, __stream:c.POINTER[FILE]) -> int: ...
+def ungetc(__c: int, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_uint64, ctypes.c_void_p, size_t, size_t, c.POINTER[FILE])
-def fread(__ptr:ctypes.c_void_p, __size:size_t, __n:size_t, __stream:c.POINTER[FILE]) -> int: ...
+def fread(__ptr: ctypes.c_void_p, __size: size_t, __n: size_t, __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_uint64, ctypes.c_void_p, size_t, size_t, c.POINTER[FILE])
-def fwrite(__ptr:ctypes.c_void_p, __size:size_t, __n:size_t, __s:c.POINTER[FILE]) -> int: ...
+def fwrite(__ptr: ctypes.c_void_p, __size: size_t, __n: size_t, __s: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char], c.POINTER[FILE])
-def fputs_unlocked(__s:c.POINTER[ctypes.c_char], __stream:c.POINTER[FILE]) -> int: ...
+def fputs_unlocked(__s: c.POINTER[ctypes.c_char], __stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(size_t, ctypes.c_void_p, size_t, size_t, c.POINTER[FILE])
-def fread_unlocked(__ptr:ctypes.c_void_p, __size:size_t, __n:size_t, __stream:c.POINTER[FILE]) -> size_t: ...
+def fread_unlocked(__ptr: ctypes.c_void_p, __size: size_t, __n: size_t, __stream: c.POINTER[FILE]) -> size_t: ...
 @dll.bind(size_t, ctypes.c_void_p, size_t, size_t, c.POINTER[FILE])
-def fwrite_unlocked(__ptr:ctypes.c_void_p, __size:size_t, __n:size_t, __stream:c.POINTER[FILE]) -> size_t: ...
+def fwrite_unlocked(__ptr: ctypes.c_void_p, __size: size_t, __n: size_t, __stream: c.POINTER[FILE]) -> size_t: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], ctypes.c_int64, ctypes.c_int32)
-def fseek(__stream:c.POINTER[FILE], __off:int, __whence:int) -> int: ...
+def fseek(__stream: c.POINTER[FILE], __off: int, __whence: int) -> int: ...
 @dll.bind(ctypes.c_int64, c.POINTER[FILE])
-def ftell(__stream:c.POINTER[FILE]) -> int: ...
+def ftell(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(None, c.POINTER[FILE])
-def rewind(__stream:c.POINTER[FILE]) -> None: ...
+def rewind(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], ctypes.c_int64, ctypes.c_int32)
-def fseeko(__stream:c.POINTER[FILE], __off:ctypes.c_int64, __whence:int) -> int: ...
+def fseeko(__stream: c.POINTER[FILE], __off: ctypes.c_int64, __whence: int) -> int: ...
 @dll.bind(ctypes.c_int64, c.POINTER[FILE])
-def ftello(__stream:c.POINTER[FILE]) -> ctypes.c_int64: ...
+def ftello(__stream: c.POINTER[FILE]) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[fpos_t])
-def fgetpos(__stream:c.POINTER[FILE], __pos:c.POINTER[fpos_t]) -> int: ...
+def fgetpos(__stream: c.POINTER[FILE], __pos: c.POINTER[fpos_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[fpos_t])
-def fsetpos(__stream:c.POINTER[FILE], __pos:c.POINTER[fpos_t]) -> int: ...
+def fsetpos(__stream: c.POINTER[FILE], __pos: c.POINTER[fpos_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], ctypes.c_int64, ctypes.c_int32)
-def fseeko64(__stream:c.POINTER[FILE], __off:ctypes.c_int64, __whence:int) -> int: ...
+def fseeko64(__stream: c.POINTER[FILE], __off: ctypes.c_int64, __whence: int) -> int: ...
 @dll.bind(ctypes.c_int64, c.POINTER[FILE])
-def ftello64(__stream:c.POINTER[FILE]) -> ctypes.c_int64: ...
+def ftello64(__stream: c.POINTER[FILE]) -> ctypes.c_int64: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[fpos64_t])
-def fgetpos64(__stream:c.POINTER[FILE], __pos:c.POINTER[fpos64_t]) -> int: ...
+def fgetpos64(__stream: c.POINTER[FILE], __pos: c.POINTER[fpos64_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], c.POINTER[fpos64_t])
-def fsetpos64(__stream:c.POINTER[FILE], __pos:c.POINTER[fpos64_t]) -> int: ...
+def fsetpos64(__stream: c.POINTER[FILE], __pos: c.POINTER[fpos64_t]) -> int: ...
 @dll.bind(None, c.POINTER[FILE])
-def clearerr(__stream:c.POINTER[FILE]) -> None: ...
+def clearerr(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def feof(__stream:c.POINTER[FILE]) -> int: ...
+def feof(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def ferror(__stream:c.POINTER[FILE]) -> int: ...
+def ferror(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(None, c.POINTER[FILE])
-def clearerr_unlocked(__stream:c.POINTER[FILE]) -> None: ...
+def clearerr_unlocked(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def feof_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def feof_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def ferror_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def ferror_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(None, c.POINTER[ctypes.c_char])
-def perror(__s:c.POINTER[ctypes.c_char]) -> None: ...
+def perror(__s: c.POINTER[ctypes.c_char]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fileno(__stream:c.POINTER[FILE]) -> int: ...
+def fileno(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def fileno_unlocked(__stream:c.POINTER[FILE]) -> int: ...
+def fileno_unlocked(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def pclose(__stream:c.POINTER[FILE]) -> int: ...
+def pclose(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(c.POINTER[FILE], c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def popen(__command:c.POINTER[ctypes.c_char], __modes:c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
+def popen(__command: c.POINTER[ctypes.c_char], __modes: c.POINTER[ctypes.c_char]) -> c.POINTER[FILE]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def ctermid(__s:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+def ctermid(__s: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
 @dll.bind(c.POINTER[ctypes.c_char], c.POINTER[ctypes.c_char])
-def cuserid(__s:c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
-class struct_obstack(c.Struct): pass
+def cuserid(__s: c.POINTER[ctypes.c_char]) -> c.POINTER[ctypes.c_char]: ...
+
+
+class struct_obstack(c.Struct):
+  pass
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[struct_obstack], c.POINTER[ctypes.c_char])
-def obstack_printf(__obstack:c.POINTER[struct_obstack], __format:c.POINTER[ctypes.c_char]) -> int: ...
+def obstack_printf(__obstack: c.POINTER[struct_obstack], __format: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[struct_obstack], c.POINTER[ctypes.c_char], c.Array[struct___va_list_tag, Literal[1]])
-def obstack_vprintf(__obstack:c.POINTER[struct_obstack], __format:c.POINTER[ctypes.c_char], __args:c.Array[struct___va_list_tag, Literal[1]]) -> int: ...
+def obstack_vprintf(
+  __obstack: c.POINTER[struct_obstack], __format: c.POINTER[ctypes.c_char], __args: c.Array[struct___va_list_tag, Literal[1]]
+) -> int: ...
 @dll.bind(None, c.POINTER[FILE])
-def flockfile(__stream:c.POINTER[FILE]) -> None: ...
+def flockfile(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def ftrylockfile(__stream:c.POINTER[FILE]) -> int: ...
+def ftrylockfile(__stream: c.POINTER[FILE]) -> int: ...
 @dll.bind(None, c.POINTER[FILE])
-def funlockfile(__stream:c.POINTER[FILE]) -> None: ...
+def funlockfile(__stream: c.POINTER[FILE]) -> None: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE])
-def __uflow(_0:c.POINTER[FILE]) -> int: ...
+def __uflow(_0: c.POINTER[FILE]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[FILE], ctypes.c_int32)
-def __overflow(_0:c.POINTER[FILE], _1:int) -> int: ...
+def __overflow(_0: c.POINTER[FILE], _1: int) -> int: ...
+
+
 @c.record
 class fd_set(c.Struct):
   SIZE = 128
   fds_bits: c.Array[ctypes.c_int64, Literal[16]]
+
+
 __fd_mask: TypeAlias = ctypes.c_int64
-fd_set.register_fields([('fds_bits', c.Array[ctypes.c_int64, Literal[16]], 0)])
+fd_set.register_fields([("fds_bits", c.Array[ctypes.c_int64, Literal[16]], 0)])
+
+
 @c.record
 class struct_timeval(c.Struct):
   SIZE = 16
   tv_sec: int
   tv_usec: int
+
+
 __time_t: TypeAlias = ctypes.c_int64
 __suseconds_t: TypeAlias = ctypes.c_int64
-struct_timeval.register_fields([('tv_sec', ctypes.c_int64, 0), ('tv_usec', ctypes.c_int64, 8)])
+struct_timeval.register_fields([("tv_sec", ctypes.c_int64, 0), ("tv_usec", ctypes.c_int64, 8)])
+
+
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[fd_set], c.POINTER[fd_set], c.POINTER[fd_set], c.POINTER[struct_timeval])
-def select(__nfds:int, __readfds:c.POINTER[fd_set], __writefds:c.POINTER[fd_set], __exceptfds:c.POINTER[fd_set], __timeout:c.POINTER[struct_timeval]) -> int: ...
+def select(
+  __nfds: int, __readfds: c.POINTER[fd_set], __writefds: c.POINTER[fd_set], __exceptfds: c.POINTER[fd_set], __timeout: c.POINTER[struct_timeval]
+) -> int: ...
+
+
 @c.record
 class struct_timespec(c.Struct):
   SIZE = 16
   tv_sec: int
   tv_nsec: int
+
+
 __syscall_slong_t: TypeAlias = ctypes.c_int64
-struct_timespec.register_fields([('tv_sec', ctypes.c_int64, 0), ('tv_nsec', ctypes.c_int64, 8)])
+struct_timespec.register_fields([("tv_sec", ctypes.c_int64, 0), ("tv_nsec", ctypes.c_int64, 8)])
+
+
 @c.record
 class __sigset_t(c.Struct):
   SIZE = 128
   __val: c.Array[ctypes.c_uint64, Literal[16]]
-__sigset_t.register_fields([('__val', c.Array[ctypes.c_uint64, Literal[16]], 0)])
+
+
+__sigset_t.register_fields([("__val", c.Array[ctypes.c_uint64, Literal[16]], 0)])
+
+
 @dll.bind(ctypes.c_int32, ctypes.c_int32, c.POINTER[fd_set], c.POINTER[fd_set], c.POINTER[fd_set], c.POINTER[struct_timespec], c.POINTER[__sigset_t])
-def pselect(__nfds:int, __readfds:c.POINTER[fd_set], __writefds:c.POINTER[fd_set], __exceptfds:c.POINTER[fd_set], __timeout:c.POINTER[struct_timespec], __sigmask:c.POINTER[__sigset_t]) -> int: ...
+def pselect(
+  __nfds: int,
+  __readfds: c.POINTER[fd_set],
+  __writefds: c.POINTER[fd_set],
+  __exceptfds: c.POINTER[fd_set],
+  __timeout: c.POINTER[struct_timespec],
+  __sigmask: c.POINTER[__sigset_t],
+) -> int: ...
+
+
 @c.record
 class sem_t(c.Struct):
   SIZE = 32
   __size: c.Array[ctypes.c_char, Literal[32]]
   __align: int
-sem_t.register_fields([('__size', c.Array[ctypes.c_char, Literal[32]], 0), ('__align', ctypes.c_int64, 0)])
+
+
+sem_t.register_fields([("__size", c.Array[ctypes.c_char, Literal[32]], 0), ("__align", ctypes.c_int64, 0)])
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t], ctypes.c_int32, ctypes.c_uint32)
-def sem_init(__sem:c.POINTER[sem_t], __pshared:int, __value:int) -> int: ...
+def sem_init(__sem: c.POINTER[sem_t], __pshared: int, __value: int) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t])
-def sem_destroy(__sem:c.POINTER[sem_t]) -> int: ...
+def sem_destroy(__sem: c.POINTER[sem_t]) -> int: ...
 @dll.bind(c.POINTER[sem_t], c.POINTER[ctypes.c_char], ctypes.c_int32)
-def sem_open(__name:c.POINTER[ctypes.c_char], __oflag:int) -> c.POINTER[sem_t]: ...
+def sem_open(__name: c.POINTER[ctypes.c_char], __oflag: int) -> c.POINTER[sem_t]: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t])
-def sem_close(__sem:c.POINTER[sem_t]) -> int: ...
+def sem_close(__sem: c.POINTER[sem_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[ctypes.c_char])
-def sem_unlink(__name:c.POINTER[ctypes.c_char]) -> int: ...
+def sem_unlink(__name: c.POINTER[ctypes.c_char]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t])
-def sem_wait(__sem:c.POINTER[sem_t]) -> int: ...
+def sem_wait(__sem: c.POINTER[sem_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t], c.POINTER[struct_timespec])
-def sem_timedwait(__sem:c.POINTER[sem_t], __abstime:c.POINTER[struct_timespec]) -> int: ...
+def sem_timedwait(__sem: c.POINTER[sem_t], __abstime: c.POINTER[struct_timespec]) -> int: ...
+
+
 clockid_t: TypeAlias = ctypes.c_int32
+
+
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t], clockid_t, c.POINTER[struct_timespec])
-def sem_clockwait(__sem:c.POINTER[sem_t], clock:clockid_t, __abstime:c.POINTER[struct_timespec]) -> int: ...
+def sem_clockwait(__sem: c.POINTER[sem_t], clock: clockid_t, __abstime: c.POINTER[struct_timespec]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t])
-def sem_trywait(__sem:c.POINTER[sem_t]) -> int: ...
+def sem_trywait(__sem: c.POINTER[sem_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t])
-def sem_post(__sem:c.POINTER[sem_t]) -> int: ...
+def sem_post(__sem: c.POINTER[sem_t]) -> int: ...
 @dll.bind(ctypes.c_int32, c.POINTER[sem_t], c.POINTER[ctypes.c_int32])
-def sem_getvalue(__sem:c.POINTER[sem_t], __sval:c.POINTER[ctypes.c_int32]) -> int: ...
+def sem_getvalue(__sem: c.POINTER[sem_t], __sval: c.POINTER[ctypes.c_int32]) -> int: ...
+
+
 MREMAP_MAYMOVE = 1
 MREMAP_FIXED = 2
 MREMAP_DONTUNMAP = 4
@@ -1267,15 +1847,15 @@ PKEY_DISABLE_WRITE = 0x2
 _SYS_MMAN_H = 1
 _STRING_H = 1
 _ELF_H = 1
-EI_NIDENT = (16)
+EI_NIDENT = 16
 EI_MAG0 = 0
-ELFMAG0 = 0x7f
+ELFMAG0 = 0x7F
 EI_MAG1 = 1
-ELFMAG1 = 'E'
+ELFMAG1 = "E"
 EI_MAG2 = 2
-ELFMAG2 = 'L'
+ELFMAG2 = "L"
 EI_MAG3 = 3
-ELFMAG3 = 'F'
+ELFMAG3 = "F"
 ELFMAG = "\177ELF"
 SELFMAG = 4
 EI_CLASS = 4
@@ -1314,10 +1894,10 @@ ET_EXEC = 2
 ET_DYN = 3
 ET_CORE = 4
 ET_NUM = 5
-ET_LOOS = 0xfe00
-ET_HIOS = 0xfeff
-ET_LOPROC = 0xff00
-ET_HIPROC = 0xffff
+ET_LOOS = 0xFE00
+ET_HIOS = 0xFEFF
+ET_LOPROC = 0xFF00
+ET_HIPROC = 0xFFFF
 EM_NONE = 0
 EM_M32 = 1
 EM_SPARC = 2
@@ -1506,17 +2086,17 @@ EV_NONE = 0
 EV_CURRENT = 1
 EV_NUM = 2
 SHN_UNDEF = 0
-SHN_LORESERVE = 0xff00
-SHN_LOPROC = 0xff00
-SHN_BEFORE = 0xff00
-SHN_AFTER = 0xff01
-SHN_HIPROC = 0xff1f
-SHN_LOOS = 0xff20
-SHN_HIOS = 0xff3f
-SHN_ABS = 0xfff1
-SHN_COMMON = 0xfff2
-SHN_XINDEX = 0xffff
-SHN_HIRESERVE = 0xffff
+SHN_LORESERVE = 0xFF00
+SHN_LOPROC = 0xFF00
+SHN_BEFORE = 0xFF00
+SHN_AFTER = 0xFF01
+SHN_HIPROC = 0xFF1F
+SHN_LOOS = 0xFF20
+SHN_HIOS = 0xFF3F
+SHN_ABS = 0xFFF1
+SHN_COMMON = 0xFFF2
+SHN_XINDEX = 0xFFFF
+SHN_HIRESERVE = 0xFFFF
 SHT_NULL = 0
 SHT_PROGBITS = 1
 SHT_SYMTAB = 2
@@ -1537,49 +2117,49 @@ SHT_SYMTAB_SHNDX = 18
 SHT_RELR = 19
 SHT_NUM = 20
 SHT_LOOS = 0x60000000
-SHT_GNU_ATTRIBUTES = 0x6ffffff5
-SHT_GNU_HASH = 0x6ffffff6
-SHT_GNU_LIBLIST = 0x6ffffff7
-SHT_CHECKSUM = 0x6ffffff8
-SHT_LOSUNW = 0x6ffffffa
-SHT_SUNW_move = 0x6ffffffa
-SHT_SUNW_COMDAT = 0x6ffffffb
-SHT_SUNW_syminfo = 0x6ffffffc
-SHT_GNU_verdef = 0x6ffffffd
-SHT_GNU_verneed = 0x6ffffffe
-SHT_GNU_versym = 0x6fffffff
-SHT_HISUNW = 0x6fffffff
-SHT_HIOS = 0x6fffffff
+SHT_GNU_ATTRIBUTES = 0x6FFFFFF5
+SHT_GNU_HASH = 0x6FFFFFF6
+SHT_GNU_LIBLIST = 0x6FFFFFF7
+SHT_CHECKSUM = 0x6FFFFFF8
+SHT_LOSUNW = 0x6FFFFFFA
+SHT_SUNW_move = 0x6FFFFFFA
+SHT_SUNW_COMDAT = 0x6FFFFFFB
+SHT_SUNW_syminfo = 0x6FFFFFFC
+SHT_GNU_verdef = 0x6FFFFFFD
+SHT_GNU_verneed = 0x6FFFFFFE
+SHT_GNU_versym = 0x6FFFFFFF
+SHT_HISUNW = 0x6FFFFFFF
+SHT_HIOS = 0x6FFFFFFF
 SHT_LOPROC = 0x70000000
-SHT_HIPROC = 0x7fffffff
+SHT_HIPROC = 0x7FFFFFFF
 SHT_LOUSER = 0x80000000
-SHT_HIUSER = 0x8fffffff
-SHF_WRITE = (1 << 0)
-SHF_ALLOC = (1 << 1)
-SHF_EXECINSTR = (1 << 2)
-SHF_MERGE = (1 << 4)
-SHF_STRINGS = (1 << 5)
-SHF_INFO_LINK = (1 << 6)
-SHF_LINK_ORDER = (1 << 7)
-SHF_OS_NONCONFORMING = (1 << 8)
-SHF_GROUP = (1 << 9)
-SHF_TLS = (1 << 10)
-SHF_COMPRESSED = (1 << 11)
-SHF_MASKOS = 0x0ff00000
-SHF_MASKPROC = 0xf0000000
-SHF_GNU_RETAIN = (1 << 21)
-SHF_ORDERED = (1 << 30)
-SHF_EXCLUDE = (1 << 31)
+SHT_HIUSER = 0x8FFFFFFF
+SHF_WRITE = 1 << 0
+SHF_ALLOC = 1 << 1
+SHF_EXECINSTR = 1 << 2
+SHF_MERGE = 1 << 4
+SHF_STRINGS = 1 << 5
+SHF_INFO_LINK = 1 << 6
+SHF_LINK_ORDER = 1 << 7
+SHF_OS_NONCONFORMING = 1 << 8
+SHF_GROUP = 1 << 9
+SHF_TLS = 1 << 10
+SHF_COMPRESSED = 1 << 11
+SHF_MASKOS = 0x0FF00000
+SHF_MASKPROC = 0xF0000000
+SHF_GNU_RETAIN = 1 << 21
+SHF_ORDERED = 1 << 30
+SHF_EXCLUDE = 1 << 31
 ELFCOMPRESS_ZLIB = 1
 ELFCOMPRESS_ZSTD = 2
 ELFCOMPRESS_LOOS = 0x60000000
-ELFCOMPRESS_HIOS = 0x6fffffff
+ELFCOMPRESS_HIOS = 0x6FFFFFFF
 ELFCOMPRESS_LOPROC = 0x70000000
-ELFCOMPRESS_HIPROC = 0x7fffffff
+ELFCOMPRESS_HIPROC = 0x7FFFFFFF
 GRP_COMDAT = 0x1
-SYMINFO_BT_SELF = 0xffff
-SYMINFO_BT_PARENT = 0xfffe
-SYMINFO_BT_LOWRESERVE = 0xff00
+SYMINFO_BT_SELF = 0xFFFF
+SYMINFO_BT_PARENT = 0xFFFE
+SYMINFO_BT_LOWRESERVE = 0xFF00
 SYMINFO_FLG_DIRECT = 0x0001
 SYMINFO_FLG_PASSTHRU = 0x0002
 SYMINFO_FLG_COPY = 0x0004
@@ -1587,12 +2167,12 @@ SYMINFO_FLG_LAZYLOAD = 0x0008
 SYMINFO_NONE = 0
 SYMINFO_CURRENT = 1
 SYMINFO_NUM = 2
-ELF32_ST_BIND = lambda val: (( (val)) >> 4) # type: ignore
-ELF32_ST_TYPE = lambda val: ((val) & 0xf) # type: ignore
-ELF32_ST_INFO = lambda bind,type: (((bind) << 4) + ((type) & 0xf)) # type: ignore
-ELF64_ST_BIND = lambda val: ELF32_ST_BIND (val) # type: ignore
-ELF64_ST_TYPE = lambda val: ELF32_ST_TYPE (val) # type: ignore
-ELF64_ST_INFO = lambda bind,type: ELF32_ST_INFO ((bind), (type)) # type: ignore
+ELF32_ST_BIND = lambda val: (val) >> 4  # type: ignore
+ELF32_ST_TYPE = lambda val: (val) & 0xF  # type: ignore
+ELF32_ST_INFO = lambda bind, type: ((bind) << 4) + ((type) & 0xF)  # type: ignore
+ELF64_ST_BIND = lambda val: ELF32_ST_BIND(val)  # type: ignore
+ELF64_ST_TYPE = lambda val: ELF32_ST_TYPE(val)  # type: ignore
+ELF64_ST_INFO = lambda bind, type: ELF32_ST_INFO((bind), (type))  # type: ignore
 STB_LOCAL = 0
 STB_GLOBAL = 1
 STB_WEAK = 2
@@ -1616,19 +2196,19 @@ STT_HIOS = 12
 STT_LOPROC = 13
 STT_HIPROC = 15
 STN_UNDEF = 0
-ELF32_ST_VISIBILITY = lambda o: ((o) & 0x03) # type: ignore
-ELF64_ST_VISIBILITY = lambda o: ELF32_ST_VISIBILITY (o) # type: ignore
+ELF32_ST_VISIBILITY = lambda o: (o) & 0x03  # type: ignore
+ELF64_ST_VISIBILITY = lambda o: ELF32_ST_VISIBILITY(o)  # type: ignore
 STV_DEFAULT = 0
 STV_INTERNAL = 1
 STV_HIDDEN = 2
 STV_PROTECTED = 3
-ELF32_R_SYM = lambda val: ((val) >> 8) # type: ignore
-ELF32_R_TYPE = lambda val: ((val) & 0xff) # type: ignore
-ELF32_R_INFO = lambda sym,type: (((sym) << 8) + ((type) & 0xff)) # type: ignore
-ELF64_R_SYM = lambda i: ((i) >> 32) # type: ignore
-ELF64_R_TYPE = lambda i: ((i) & 0xffffffff) # type: ignore
-ELF64_R_INFO = lambda sym,type: ((((Elf64_Xword) (sym)) << 32) + (type)) # type: ignore
-PN_XNUM = 0xffff
+ELF32_R_SYM = lambda val: (val) >> 8  # type: ignore
+ELF32_R_TYPE = lambda val: (val) & 0xFF  # type: ignore
+ELF32_R_INFO = lambda sym, type: ((sym) << 8) + ((type) & 0xFF)  # type: ignore
+ELF64_R_SYM = lambda i: (i) >> 32  # type: ignore
+ELF64_R_TYPE = lambda i: (i) & 0xFFFFFFFF  # type: ignore
+ELF64_R_INFO = lambda sym, type: (((Elf64_Xword)(sym)) << 32) + (type)  # type: ignore
+PN_XNUM = 0xFFFF
 PT_NULL = 0
 PT_LOAD = 1
 PT_DYNAMIC = 2
@@ -1639,23 +2219,23 @@ PT_PHDR = 6
 PT_TLS = 7
 PT_NUM = 8
 PT_LOOS = 0x60000000
-PT_GNU_EH_FRAME = 0x6474e550
-PT_GNU_STACK = 0x6474e551
-PT_GNU_RELRO = 0x6474e552
-PT_GNU_PROPERTY = 0x6474e553
-PT_GNU_SFRAME = 0x6474e554
-PT_LOSUNW = 0x6ffffffa
-PT_SUNWBSS = 0x6ffffffa
-PT_SUNWSTACK = 0x6ffffffb
-PT_HISUNW = 0x6fffffff
-PT_HIOS = 0x6fffffff
+PT_GNU_EH_FRAME = 0x6474E550
+PT_GNU_STACK = 0x6474E551
+PT_GNU_RELRO = 0x6474E552
+PT_GNU_PROPERTY = 0x6474E553
+PT_GNU_SFRAME = 0x6474E554
+PT_LOSUNW = 0x6FFFFFFA
+PT_SUNWBSS = 0x6FFFFFFA
+PT_SUNWSTACK = 0x6FFFFFFB
+PT_HISUNW = 0x6FFFFFFF
+PT_HIOS = 0x6FFFFFFF
 PT_LOPROC = 0x70000000
-PT_HIPROC = 0x7fffffff
-PF_X = (1 << 0)
-PF_W = (1 << 1)
-PF_R = (1 << 2)
-PF_MASKOS = 0x0ff00000
-PF_MASKPROC = 0xf0000000
+PT_HIPROC = 0x7FFFFFFF
+PF_X = 1 << 0
+PF_W = 1 << 1
+PF_R = 1 << 2
+PF_MASKOS = 0x0FF00000
+PF_MASKPROC = 0xF0000000
 NT_PRSTATUS = 1
 NT_PRFPREG = 2
 NT_FPREGSET = 2
@@ -1674,8 +2254,8 @@ NT_LWPSTATUS = 16
 NT_LWPSINFO = 17
 NT_PRFPXREG = 20
 NT_SIGINFO = 0x53494749
-NT_FILE = 0x46494c45
-NT_PRXFPREG = 0x46e62b7f
+NT_FILE = 0x46494C45
+NT_PRXFPREG = 0x46E62B7F
 NT_PPC_VMX = 0x100
 NT_PPC_SPE = 0x101
 NT_PPC_VSX = 0x102
@@ -1686,12 +2266,12 @@ NT_PPC_EBB = 0x106
 NT_PPC_PMU = 0x107
 NT_PPC_TM_CGPR = 0x108
 NT_PPC_TM_CFPR = 0x109
-NT_PPC_TM_CVMX = 0x10a
-NT_PPC_TM_CVSX = 0x10b
-NT_PPC_TM_SPR = 0x10c
-NT_PPC_TM_CTAR = 0x10d
-NT_PPC_TM_CPPR = 0x10e
-NT_PPC_TM_CDSCR = 0x10f
+NT_PPC_TM_CVMX = 0x10A
+NT_PPC_TM_CVSX = 0x10B
+NT_PPC_TM_SPR = 0x10C
+NT_PPC_TM_CTAR = 0x10D
+NT_PPC_TM_CPPR = 0x10E
+NT_PPC_TM_CDSCR = 0x10F
 NT_PPC_PKEY = 0x110
 NT_PPC_DEXCR = 0x111
 NT_PPC_HASHKEYR = 0x112
@@ -1709,11 +2289,11 @@ NT_S390_LAST_BREAK = 0x306
 NT_S390_SYSTEM_CALL = 0x307
 NT_S390_TDB = 0x308
 NT_S390_VXRS_LOW = 0x309
-NT_S390_VXRS_HIGH = 0x30a
-NT_S390_GS_CB = 0x30b
-NT_S390_GS_BC = 0x30c
-NT_S390_RI_CB = 0x30d
-NT_S390_PV_CPU_DATA = 0x30e
+NT_S390_VXRS_HIGH = 0x30A
+NT_S390_GS_CB = 0x30B
+NT_S390_GS_BC = 0x30C
+NT_S390_RI_CB = 0x30D
+NT_S390_PV_CPU_DATA = 0x30E
 NT_ARM_VFP = 0x400
 NT_ARM_TLS = 0x401
 NT_ARM_HW_BREAK = 0x402
@@ -1724,20 +2304,20 @@ NT_ARM_PAC_MASK = 0x406
 NT_ARM_PACA_KEYS = 0x407
 NT_ARM_PACG_KEYS = 0x408
 NT_ARM_TAGGED_ADDR_CTRL = 0x409
-NT_ARM_PAC_ENABLED_KEYS = 0x40a
+NT_ARM_PAC_ENABLED_KEYS = 0x40A
 NT_VMCOREDD = 0x700
 NT_MIPS_DSP = 0x800
 NT_MIPS_FP_MODE = 0x801
 NT_MIPS_MSA = 0x802
 NT_RISCV_CSR = 0x900
 NT_RISCV_VECTOR = 0x901
-NT_LOONGARCH_CPUCFG = 0xa00
-NT_LOONGARCH_CSR = 0xa01
-NT_LOONGARCH_LSX = 0xa02
-NT_LOONGARCH_LASX = 0xa03
-NT_LOONGARCH_LBT = 0xa04
-NT_LOONGARCH_HW_BREAK = 0xa05
-NT_LOONGARCH_HW_WATCH = 0xa06
+NT_LOONGARCH_CPUCFG = 0xA00
+NT_LOONGARCH_CSR = 0xA01
+NT_LOONGARCH_LSX = 0xA02
+NT_LOONGARCH_LASX = 0xA03
+NT_LOONGARCH_LBT = 0xA04
+NT_LOONGARCH_HW_BREAK = 0xA05
+NT_LOONGARCH_HW_WATCH = 0xA06
 NT_VERSION = 1
 DT_NULL = 0
 DT_NEEDED = 1
@@ -1778,53 +2358,53 @@ DT_RELRSZ = 35
 DT_RELR = 36
 DT_RELRENT = 37
 DT_NUM = 38
-DT_LOOS = 0x6000000d
-DT_HIOS = 0x6ffff000
+DT_LOOS = 0x6000000D
+DT_HIOS = 0x6FFFF000
 DT_LOPROC = 0x70000000
-DT_HIPROC = 0x7fffffff
-DT_VALRNGLO = 0x6ffffd00
-DT_GNU_PRELINKED = 0x6ffffdf5
-DT_GNU_CONFLICTSZ = 0x6ffffdf6
-DT_GNU_LIBLISTSZ = 0x6ffffdf7
-DT_CHECKSUM = 0x6ffffdf8
-DT_PLTPADSZ = 0x6ffffdf9
-DT_MOVEENT = 0x6ffffdfa
-DT_MOVESZ = 0x6ffffdfb
-DT_FEATURE_1 = 0x6ffffdfc
-DT_POSFLAG_1 = 0x6ffffdfd
-DT_SYMINSZ = 0x6ffffdfe
-DT_SYMINENT = 0x6ffffdff
-DT_VALRNGHI = 0x6ffffdff
-DT_VALTAGIDX = lambda tag: (DT_VALRNGHI - (tag)) # type: ignore
+DT_HIPROC = 0x7FFFFFFF
+DT_VALRNGLO = 0x6FFFFD00
+DT_GNU_PRELINKED = 0x6FFFFDF5
+DT_GNU_CONFLICTSZ = 0x6FFFFDF6
+DT_GNU_LIBLISTSZ = 0x6FFFFDF7
+DT_CHECKSUM = 0x6FFFFDF8
+DT_PLTPADSZ = 0x6FFFFDF9
+DT_MOVEENT = 0x6FFFFDFA
+DT_MOVESZ = 0x6FFFFDFB
+DT_FEATURE_1 = 0x6FFFFDFC
+DT_POSFLAG_1 = 0x6FFFFDFD
+DT_SYMINSZ = 0x6FFFFDFE
+DT_SYMINENT = 0x6FFFFDFF
+DT_VALRNGHI = 0x6FFFFDFF
+DT_VALTAGIDX = lambda tag: DT_VALRNGHI - (tag)  # type: ignore
 DT_VALNUM = 12
-DT_ADDRRNGLO = 0x6ffffe00
-DT_GNU_HASH = 0x6ffffef5
-DT_TLSDESC_PLT = 0x6ffffef6
-DT_TLSDESC_GOT = 0x6ffffef7
-DT_GNU_CONFLICT = 0x6ffffef8
-DT_GNU_LIBLIST = 0x6ffffef9
-DT_CONFIG = 0x6ffffefa
-DT_DEPAUDIT = 0x6ffffefb
-DT_AUDIT = 0x6ffffefc
-DT_PLTPAD = 0x6ffffefd
-DT_MOVETAB = 0x6ffffefe
-DT_SYMINFO = 0x6ffffeff
-DT_ADDRRNGHI = 0x6ffffeff
-DT_ADDRTAGIDX = lambda tag: (DT_ADDRRNGHI - (tag)) # type: ignore
+DT_ADDRRNGLO = 0x6FFFFE00
+DT_GNU_HASH = 0x6FFFFEF5
+DT_TLSDESC_PLT = 0x6FFFFEF6
+DT_TLSDESC_GOT = 0x6FFFFEF7
+DT_GNU_CONFLICT = 0x6FFFFEF8
+DT_GNU_LIBLIST = 0x6FFFFEF9
+DT_CONFIG = 0x6FFFFEFA
+DT_DEPAUDIT = 0x6FFFFEFB
+DT_AUDIT = 0x6FFFFEFC
+DT_PLTPAD = 0x6FFFFEFD
+DT_MOVETAB = 0x6FFFFEFE
+DT_SYMINFO = 0x6FFFFEFF
+DT_ADDRRNGHI = 0x6FFFFEFF
+DT_ADDRTAGIDX = lambda tag: DT_ADDRRNGHI - (tag)  # type: ignore
 DT_ADDRNUM = 11
-DT_VERSYM = 0x6ffffff0
-DT_RELACOUNT = 0x6ffffff9
-DT_RELCOUNT = 0x6ffffffa
-DT_FLAGS_1 = 0x6ffffffb
-DT_VERDEF = 0x6ffffffc
-DT_VERDEFNUM = 0x6ffffffd
-DT_VERNEED = 0x6ffffffe
-DT_VERNEEDNUM = 0x6fffffff
-DT_VERSIONTAGIDX = lambda tag: (DT_VERNEEDNUM - (tag)) # type: ignore
+DT_VERSYM = 0x6FFFFFF0
+DT_RELACOUNT = 0x6FFFFFF9
+DT_RELCOUNT = 0x6FFFFFFA
+DT_FLAGS_1 = 0x6FFFFFFB
+DT_VERDEF = 0x6FFFFFFC
+DT_VERDEFNUM = 0x6FFFFFFD
+DT_VERNEED = 0x6FFFFFFE
+DT_VERNEEDNUM = 0x6FFFFFFF
+DT_VERSIONTAGIDX = lambda tag: DT_VERNEEDNUM - (tag)  # type: ignore
 DT_VERSIONTAGNUM = 16
-DT_AUXILIARY = 0x7ffffffd
-DT_FILTER = 0x7fffffff
-DT_EXTRATAGIDX = lambda tag: ((Elf32_Word)-((Elf32_Sword) (tag) <<1>>1)-1) # type: ignore
+DT_AUXILIARY = 0x7FFFFFFD
+DT_FILTER = 0x7FFFFFFF
+DT_EXTRATAGIDX = lambda tag: (Elf32_Word) - ((Elf32_Sword)(tag) << 1 >> 1) - 1  # type: ignore
 DT_EXTRANUM = 3
 DF_ORIGIN = 0x00000001
 DF_SYMBOLIC = 0x00000002
@@ -1873,8 +2453,8 @@ VER_FLG_BASE = 0x1
 VER_FLG_WEAK = 0x2
 VER_NDX_LOCAL = 0
 VER_NDX_GLOBAL = 1
-VER_NDX_LORESERVE = 0xff00
-VER_NDX_ELIMINATE = 0xff01
+VER_NDX_LORESERVE = 0xFF00
+VER_NDX_ELIMINATE = 0xFF01
 VER_NEED_NONE = 0
 VER_NEED_CURRENT = 1
 VER_NEED_NUM = 2
@@ -1939,38 +2519,38 @@ NT_GNU_HWCAP = 2
 NT_GNU_BUILD_ID = 3
 NT_GNU_GOLD_VERSION = 4
 NT_GNU_PROPERTY_TYPE_0 = 5
-NT_FDO_PACKAGING_METADATA = 0xcafe1a7e
+NT_FDO_PACKAGING_METADATA = 0xCAFE1A7E
 NOTE_GNU_PROPERTY_SECTION_NAME = ".note.gnu.property"
 GNU_PROPERTY_STACK_SIZE = 1
 GNU_PROPERTY_NO_COPY_ON_PROTECTED = 2
-GNU_PROPERTY_UINT32_AND_LO = 0xb0000000
-GNU_PROPERTY_UINT32_AND_HI = 0xb0007fff
-GNU_PROPERTY_UINT32_OR_LO = 0xb0008000
-GNU_PROPERTY_UINT32_OR_HI = 0xb000ffff
+GNU_PROPERTY_UINT32_AND_LO = 0xB0000000
+GNU_PROPERTY_UINT32_AND_HI = 0xB0007FFF
+GNU_PROPERTY_UINT32_OR_LO = 0xB0008000
+GNU_PROPERTY_UINT32_OR_HI = 0xB000FFFF
 GNU_PROPERTY_1_NEEDED = GNU_PROPERTY_UINT32_OR_LO
-GNU_PROPERTY_1_NEEDED_INDIRECT_EXTERN_ACCESS = (1 << 0)
-GNU_PROPERTY_LOPROC = 0xc0000000
-GNU_PROPERTY_HIPROC = 0xdfffffff
-GNU_PROPERTY_LOUSER = 0xe0000000
-GNU_PROPERTY_HIUSER = 0xffffffff
-GNU_PROPERTY_AARCH64_FEATURE_1_AND = 0xc0000000
-GNU_PROPERTY_AARCH64_FEATURE_1_BTI = (1 << 0)
-GNU_PROPERTY_AARCH64_FEATURE_1_PAC = (1 << 1)
-GNU_PROPERTY_X86_ISA_1_USED = 0xc0010002
-GNU_PROPERTY_X86_ISA_1_NEEDED = 0xc0008002
-GNU_PROPERTY_X86_FEATURE_1_AND = 0xc0000002
-GNU_PROPERTY_X86_ISA_1_BASELINE = (1 << 0)
-GNU_PROPERTY_X86_ISA_1_V2 = (1 << 1)
-GNU_PROPERTY_X86_ISA_1_V3 = (1 << 2)
-GNU_PROPERTY_X86_ISA_1_V4 = (1 << 3)
-GNU_PROPERTY_X86_FEATURE_1_IBT = (1 << 0)
-GNU_PROPERTY_X86_FEATURE_1_SHSTK = (1 << 1)
-ELF32_M_SYM = lambda info: ((info) >> 8) # type: ignore
-ELF32_M_SIZE = lambda info: ( (info)) # type: ignore
-ELF32_M_INFO = lambda sym,size: (((sym) << 8) +  (size)) # type: ignore
-ELF64_M_SYM = lambda info: ELF32_M_SYM (info) # type: ignore
-ELF64_M_SIZE = lambda info: ELF32_M_SIZE (info) # type: ignore
-ELF64_M_INFO = lambda sym,size: ELF32_M_INFO (sym, size) # type: ignore
+GNU_PROPERTY_1_NEEDED_INDIRECT_EXTERN_ACCESS = 1 << 0
+GNU_PROPERTY_LOPROC = 0xC0000000
+GNU_PROPERTY_HIPROC = 0xDFFFFFFF
+GNU_PROPERTY_LOUSER = 0xE0000000
+GNU_PROPERTY_HIUSER = 0xFFFFFFFF
+GNU_PROPERTY_AARCH64_FEATURE_1_AND = 0xC0000000
+GNU_PROPERTY_AARCH64_FEATURE_1_BTI = 1 << 0
+GNU_PROPERTY_AARCH64_FEATURE_1_PAC = 1 << 1
+GNU_PROPERTY_X86_ISA_1_USED = 0xC0010002
+GNU_PROPERTY_X86_ISA_1_NEEDED = 0xC0008002
+GNU_PROPERTY_X86_FEATURE_1_AND = 0xC0000002
+GNU_PROPERTY_X86_ISA_1_BASELINE = 1 << 0
+GNU_PROPERTY_X86_ISA_1_V2 = 1 << 1
+GNU_PROPERTY_X86_ISA_1_V3 = 1 << 2
+GNU_PROPERTY_X86_ISA_1_V4 = 1 << 3
+GNU_PROPERTY_X86_FEATURE_1_IBT = 1 << 0
+GNU_PROPERTY_X86_FEATURE_1_SHSTK = 1 << 1
+ELF32_M_SYM = lambda info: (info) >> 8  # type: ignore
+ELF32_M_SIZE = lambda info: info  # type: ignore
+ELF32_M_INFO = lambda sym, size: ((sym) << 8) + (size)  # type: ignore
+ELF64_M_SYM = lambda info: ELF32_M_SYM(info)  # type: ignore
+ELF64_M_SIZE = lambda info: ELF32_M_SIZE(info)  # type: ignore
+ELF64_M_INFO = lambda sym, size: ELF32_M_INFO(sym, size)  # type: ignore
 EF_CPU32 = 0x00810000
 R_68K_NONE = 0
 R_68K_32 = 1
@@ -2176,11 +2756,11 @@ EF_MIPS_OPTIONS_FIRST = 0x00000080
 EF_MIPS_32BITMODE = 0x00000100
 EF_MIPS_FP64 = 512
 EF_MIPS_NAN2008 = 1024
-EF_MIPS_ARCH_ASE = 0x0f000000
+EF_MIPS_ARCH_ASE = 0x0F000000
 EF_MIPS_ARCH_ASE_MDMX = 0x08000000
 EF_MIPS_ARCH_ASE_M16 = 0x04000000
 EF_MIPS_ARCH_ASE_MICROMIPS = 0x02000000
-EF_MIPS_ARCH = 0xf0000000
+EF_MIPS_ARCH = 0xF0000000
 EF_MIPS_ARCH_1 = 0x00000000
 EF_MIPS_ARCH_2 = 0x10000000
 EF_MIPS_ARCH_3 = 0x20000000
@@ -2191,7 +2771,7 @@ EF_MIPS_ARCH_64 = 0x60000000
 EF_MIPS_ARCH_32R2 = 0x70000000
 EF_MIPS_ARCH_64R2 = 0x80000000
 EF_MIPS_ARCH_32R6 = 0x90000000
-EF_MIPS_ARCH_64R6 = 0xa0000000
+EF_MIPS_ARCH_64R6 = 0xA0000000
 EF_MIPS_ABI = 0x0000F000
 EF_MIPS_ABI_O32 = 0x00001000
 EF_MIPS_ABI_O64 = 0x00002000
@@ -2205,11 +2785,11 @@ EF_MIPS_MACH_ALLEGREX = 0x00840000
 EF_MIPS_MACH_4650 = 0x00850000
 EF_MIPS_MACH_4120 = 0x00870000
 EF_MIPS_MACH_4111 = 0x00880000
-EF_MIPS_MACH_SB1 = 0x008a0000
-EF_MIPS_MACH_OCTEON = 0x008b0000
-EF_MIPS_MACH_XLR = 0x008c0000
-EF_MIPS_MACH_OCTEON2 = 0x008d0000
-EF_MIPS_MACH_OCTEON3 = 0x008e0000
+EF_MIPS_MACH_SB1 = 0x008A0000
+EF_MIPS_MACH_OCTEON = 0x008B0000
+EF_MIPS_MACH_XLR = 0x008C0000
+EF_MIPS_MACH_OCTEON2 = 0x008D0000
+EF_MIPS_MACH_OCTEON3 = 0x008E0000
 EF_MIPS_MACH_5400 = 0x00910000
 EF_MIPS_MACH_5900 = 0x00920000
 EF_MIPS_MACH_IAMR2 = 0x00930000
@@ -2227,11 +2807,11 @@ E_MIPS_ARCH_4 = EF_MIPS_ARCH_4
 E_MIPS_ARCH_5 = EF_MIPS_ARCH_5
 E_MIPS_ARCH_32 = EF_MIPS_ARCH_32
 E_MIPS_ARCH_64 = EF_MIPS_ARCH_64
-SHN_MIPS_ACOMMON = 0xff00
-SHN_MIPS_TEXT = 0xff01
-SHN_MIPS_DATA = 0xff02
-SHN_MIPS_SCOMMON = 0xff03
-SHN_MIPS_SUNDEFINED = 0xff04
+SHN_MIPS_ACOMMON = 0xFF00
+SHN_MIPS_TEXT = 0xFF01
+SHN_MIPS_DATA = 0xFF02
+SHN_MIPS_SCOMMON = 0xFF03
+SHN_MIPS_SUNDEFINED = 0xFF04
 SHT_MIPS_LIBLIST = 0x70000000
 SHT_MIPS_MSYM = 0x70000001
 SHT_MIPS_CONFLICT = 0x70000002
@@ -2242,9 +2822,9 @@ SHT_MIPS_REGINFO = 0x70000006
 SHT_MIPS_PACKAGE = 0x70000007
 SHT_MIPS_PACKSYM = 0x70000008
 SHT_MIPS_RELD = 0x70000009
-SHT_MIPS_IFACE = 0x7000000b
-SHT_MIPS_CONTENT = 0x7000000c
-SHT_MIPS_OPTIONS = 0x7000000d
+SHT_MIPS_IFACE = 0x7000000B
+SHT_MIPS_CONTENT = 0x7000000C
+SHT_MIPS_OPTIONS = 0x7000000D
 SHT_MIPS_SHDR = 0x70000010
 SHT_MIPS_FDESC = 0x70000011
 SHT_MIPS_EXTSYM = 0x70000012
@@ -2255,12 +2835,12 @@ SHT_MIPS_AUXSYM = 0x70000016
 SHT_MIPS_OPTSYM = 0x70000017
 SHT_MIPS_LOCSTR = 0x70000018
 SHT_MIPS_LINE = 0x70000019
-SHT_MIPS_RFDESC = 0x7000001a
-SHT_MIPS_DELTASYM = 0x7000001b
-SHT_MIPS_DELTAINST = 0x7000001c
-SHT_MIPS_DELTACLASS = 0x7000001d
-SHT_MIPS_DWARF = 0x7000001e
-SHT_MIPS_DELTADECL = 0x7000001f
+SHT_MIPS_RFDESC = 0x7000001A
+SHT_MIPS_DELTASYM = 0x7000001B
+SHT_MIPS_DELTAINST = 0x7000001C
+SHT_MIPS_DELTACLASS = 0x7000001D
+SHT_MIPS_DWARF = 0x7000001E
+SHT_MIPS_DELTADECL = 0x7000001F
 SHT_MIPS_SYMBOL_LIB = 0x70000020
 SHT_MIPS_EVENTS = 0x70000021
 SHT_MIPS_TRANSLATE = 0x70000022
@@ -2271,8 +2851,8 @@ SHT_MIPS_WHIRL = 0x70000026
 SHT_MIPS_EH_REGION = 0x70000027
 SHT_MIPS_XLATE_OLD = 0x70000028
 SHT_MIPS_PDR_EXCEPTION = 0x70000029
-SHT_MIPS_ABIFLAGS = 0x7000002a
-SHT_MIPS_XHASH = 0x7000002b
+SHT_MIPS_ABIFLAGS = 0x7000002A
+SHT_MIPS_XHASH = 0x7000002B
 SHF_MIPS_GPREL = 0x10000000
 SHF_MIPS_MERGE = 0x20000000
 SHF_MIPS_ADDR = 0x40000000
@@ -2286,7 +2866,7 @@ STO_MIPS_INTERNAL = 0x1
 STO_MIPS_HIDDEN = 0x2
 STO_MIPS_PROTECTED = 0x3
 STO_MIPS_PLT = 0x8
-STO_MIPS_SC_ALIGN_UNUSED = 0xff
+STO_MIPS_SC_ALIGN_UNUSED = 0xFF
 STB_MIPS_SPLIT_COMMON = 13
 ODK_NULL = 0
 ODK_REGINFO = 1
@@ -2297,8 +2877,8 @@ ODK_FILL = 5
 ODK_TAGS = 6
 ODK_HWAND = 7
 ODK_HWOR = 8
-OEX_FPU_MIN = 0x1f
-OEX_FPU_MAX = 0x1f00
+OEX_FPU_MIN = 0x1F
+OEX_FPU_MAX = 0x1F00
 OEX_PAGE0 = 0x10000
 OEX_SMM = 0x20000
 OEX_FPDBUG = 0x40000
@@ -2442,8 +3022,8 @@ DT_MIPS_BASE_ADDRESS = 0x70000006
 DT_MIPS_MSYM = 0x70000007
 DT_MIPS_CONFLICT = 0x70000008
 DT_MIPS_LIBLIST = 0x70000009
-DT_MIPS_LOCAL_GOTNO = 0x7000000a
-DT_MIPS_CONFLICTNO = 0x7000000b
+DT_MIPS_LOCAL_GOTNO = 0x7000000A
+DT_MIPS_CONFLICTNO = 0x7000000B
 DT_MIPS_LIBLISTNO = 0x70000010
 DT_MIPS_SYMTABNO = 0x70000011
 DT_MIPS_UNREFEXTNO = 0x70000012
@@ -2453,11 +3033,11 @@ DT_MIPS_RLD_MAP = 0x70000016
 DT_MIPS_DELTA_CLASS = 0x70000017
 DT_MIPS_DELTA_CLASS_NO = 0x70000018
 DT_MIPS_DELTA_INSTANCE = 0x70000019
-DT_MIPS_DELTA_INSTANCE_NO = 0x7000001a
-DT_MIPS_DELTA_RELOC = 0x7000001b
-DT_MIPS_DELTA_RELOC_NO = 0x7000001c
-DT_MIPS_DELTA_SYM = 0x7000001d
-DT_MIPS_DELTA_SYM_NO = 0x7000001e
+DT_MIPS_DELTA_INSTANCE_NO = 0x7000001A
+DT_MIPS_DELTA_RELOC = 0x7000001B
+DT_MIPS_DELTA_RELOC_NO = 0x7000001C
+DT_MIPS_DELTA_SYM = 0x7000001D
+DT_MIPS_DELTA_SYM_NO = 0x7000001E
 DT_MIPS_DELTA_CLASSSYM = 0x70000020
 DT_MIPS_DELTA_CLASSSYM_NO = 0x70000021
 DT_MIPS_CXX_FLAGS = 0x70000022
@@ -2468,12 +3048,12 @@ DT_MIPS_LOCAL_GOTIDX = 0x70000026
 DT_MIPS_HIDDEN_GOTIDX = 0x70000027
 DT_MIPS_PROTECTED_GOTIDX = 0x70000028
 DT_MIPS_OPTIONS = 0x70000029
-DT_MIPS_INTERFACE = 0x7000002a
-DT_MIPS_DYNSTR_ALIGN = 0x7000002b
-DT_MIPS_INTERFACE_SIZE = 0x7000002c
-DT_MIPS_RLD_TEXT_RESOLVE_ADDR = 0x7000002d
-DT_MIPS_PERF_SUFFIX = 0x7000002e
-DT_MIPS_COMPACT_SIZE = 0x7000002f
+DT_MIPS_INTERFACE = 0x7000002A
+DT_MIPS_DYNSTR_ALIGN = 0x7000002B
+DT_MIPS_INTERFACE_SIZE = 0x7000002C
+DT_MIPS_RLD_TEXT_RESOLVE_ADDR = 0x7000002D
+DT_MIPS_PERF_SUFFIX = 0x7000002E
+DT_MIPS_COMPACT_SIZE = 0x7000002F
 DT_MIPS_GP_VALUE = 0x70000030
 DT_MIPS_AUX_DYNAMIC = 0x70000031
 DT_MIPS_PLTGOT = 0x70000032
@@ -2482,28 +3062,28 @@ DT_MIPS_RLD_MAP_REL = 0x70000035
 DT_MIPS_XHASH = 0x70000036
 DT_MIPS_NUM = 0x37
 RHF_NONE = 0
-RHF_QUICKSTART = (1 << 0)
-RHF_NOTPOT = (1 << 1)
-RHF_NO_LIBRARY_REPLACEMENT = (1 << 2)
-RHF_NO_MOVE = (1 << 3)
-RHF_SGI_ONLY = (1 << 4)
-RHF_GUARANTEE_INIT = (1 << 5)
-RHF_DELTA_C_PLUS_PLUS = (1 << 6)
-RHF_GUARANTEE_START_INIT = (1 << 7)
-RHF_PIXIE = (1 << 8)
-RHF_DEFAULT_DELAY_LOAD = (1 << 9)
-RHF_REQUICKSTART = (1 << 10)
-RHF_REQUICKSTARTED = (1 << 11)
-RHF_CORD = (1 << 12)
-RHF_NO_UNRES_UNDEF = (1 << 13)
-RHF_RLD_ORDER_SAFE = (1 << 14)
+RHF_QUICKSTART = 1 << 0
+RHF_NOTPOT = 1 << 1
+RHF_NO_LIBRARY_REPLACEMENT = 1 << 2
+RHF_NO_MOVE = 1 << 3
+RHF_SGI_ONLY = 1 << 4
+RHF_GUARANTEE_INIT = 1 << 5
+RHF_DELTA_C_PLUS_PLUS = 1 << 6
+RHF_GUARANTEE_START_INIT = 1 << 7
+RHF_PIXIE = 1 << 8
+RHF_DEFAULT_DELAY_LOAD = 1 << 9
+RHF_REQUICKSTART = 1 << 10
+RHF_REQUICKSTARTED = 1 << 11
+RHF_CORD = 1 << 12
+RHF_NO_UNRES_UNDEF = 1 << 13
+RHF_RLD_ORDER_SAFE = 1 << 14
 LL_NONE = 0
-LL_EXACT_MATCH = (1 << 0)
-LL_IGNORE_INT_VER = (1 << 1)
-LL_REQUIRE_MINOR = (1 << 2)
-LL_EXPORTS = (1 << 3)
-LL_DELAY_LOAD = (1 << 4)
-LL_DELTA = (1 << 5)
+LL_EXACT_MATCH = 1 << 0
+LL_IGNORE_INT_VER = 1 << 1
+LL_REQUIRE_MINOR = 1 << 2
+LL_EXPORTS = 1 << 3
+LL_DELAY_LOAD = 1 << 4
+LL_DELTA = 1 << 5
 MIPS_AFL_REG_NONE = 0x00
 MIPS_AFL_REG_32 = 0x01
 MIPS_AFL_REG_64 = 0x02
@@ -2521,7 +3101,7 @@ MIPS_AFL_ASE_MSA = 0x00000200
 MIPS_AFL_ASE_MIPS16 = 0x00000400
 MIPS_AFL_ASE_MICROMIPS = 0x00000800
 MIPS_AFL_ASE_XPA = 0x00001000
-MIPS_AFL_ASE_MASK = 0x00001fff
+MIPS_AFL_ASE_MASK = 0x00001FFF
 MIPS_AFL_EXT_XLR = 1
 MIPS_AFL_EXT_OCTEON2 = 2
 MIPS_AFL_EXT_OCTEONP = 3
@@ -2547,12 +3127,12 @@ EF_PARISC_LSB = 0x00040000
 EF_PARISC_WIDE = 0x00080000
 EF_PARISC_NO_KABP = 0x00100000
 EF_PARISC_LAZYSWAP = 0x00400000
-EF_PARISC_ARCH = 0x0000ffff
-EFA_PARISC_1_0 = 0x020b
+EF_PARISC_ARCH = 0x0000FFFF
+EFA_PARISC_1_0 = 0x020B
 EFA_PARISC_1_1 = 0x0210
 EFA_PARISC_2_0 = 0x0214
-SHN_PARISC_ANSI_COMMON = 0xff00
-SHN_PARISC_HUGE_COMMON = 0xff01
+SHN_PARISC_ANSI_COMMON = 0xFF00
+SHN_PARISC_HUGE_COMMON = 0xFF01
 SHT_PARISC_EXT = 0x70000000
 SHT_PARISC_UNWIND = 0x70000001
 SHT_PARISC_DOC = 0x70000002
@@ -2560,8 +3140,8 @@ SHF_PARISC_SHORT = 0x20000000
 SHF_PARISC_HUGE = 0x40000000
 SHF_PARISC_SBP = 0x80000000
 STT_PARISC_MILLICODE = 13
-STT_HP_OPAQUE = (STT_LOOS + 0x1)
-STT_HP_STUB = (STT_LOOS + 0x2)
+STT_HP_OPAQUE = STT_LOOS + 0x1
+STT_HP_STUB = STT_LOOS + 0x2
 R_PARISC_NONE = 0
 R_PARISC_DIR32 = 1
 R_PARISC_DIR21L = 2
@@ -2672,21 +3252,21 @@ R_PARISC_TLS_IE14R = R_PARISC_LTOFF_TP14R
 R_PARISC_TLS_TPREL32 = R_PARISC_TPREL32
 R_PARISC_TLS_TPREL64 = R_PARISC_TPREL64
 R_PARISC_HIRESERVE = 255
-PT_HP_TLS = (PT_LOOS + 0x0)
-PT_HP_CORE_NONE = (PT_LOOS + 0x1)
-PT_HP_CORE_VERSION = (PT_LOOS + 0x2)
-PT_HP_CORE_KERNEL = (PT_LOOS + 0x3)
-PT_HP_CORE_COMM = (PT_LOOS + 0x4)
-PT_HP_CORE_PROC = (PT_LOOS + 0x5)
-PT_HP_CORE_LOADABLE = (PT_LOOS + 0x6)
-PT_HP_CORE_STACK = (PT_LOOS + 0x7)
-PT_HP_CORE_SHM = (PT_LOOS + 0x8)
-PT_HP_CORE_MMF = (PT_LOOS + 0x9)
-PT_HP_PARALLEL = (PT_LOOS + 0x10)
-PT_HP_FASTBIND = (PT_LOOS + 0x11)
-PT_HP_OPT_ANNOT = (PT_LOOS + 0x12)
-PT_HP_HSL_ANNOT = (PT_LOOS + 0x13)
-PT_HP_STACK = (PT_LOOS + 0x14)
+PT_HP_TLS = PT_LOOS + 0x0
+PT_HP_CORE_NONE = PT_LOOS + 0x1
+PT_HP_CORE_VERSION = PT_LOOS + 0x2
+PT_HP_CORE_KERNEL = PT_LOOS + 0x3
+PT_HP_CORE_COMM = PT_LOOS + 0x4
+PT_HP_CORE_PROC = PT_LOOS + 0x5
+PT_HP_CORE_LOADABLE = PT_LOOS + 0x6
+PT_HP_CORE_STACK = PT_LOOS + 0x7
+PT_HP_CORE_SHM = PT_LOOS + 0x8
+PT_HP_CORE_MMF = PT_LOOS + 0x9
+PT_HP_PARALLEL = PT_LOOS + 0x10
+PT_HP_FASTBIND = PT_LOOS + 0x11
+PT_HP_OPT_ANNOT = PT_LOOS + 0x12
+PT_HP_HSL_ANNOT = PT_LOOS + 0x13
+PT_HP_STACK = PT_LOOS + 0x14
 PT_PARISC_ARCHEXT = 0x70000000
 PT_PARISC_UNWIND = 0x70000001
 PF_PARISC_SBP = 0x08000000
@@ -2744,7 +3324,7 @@ LITUSE_ALPHA_BYTOFF = 2
 LITUSE_ALPHA_JSR = 3
 LITUSE_ALPHA_TLS_GD = 4
 LITUSE_ALPHA_TLS_LDM = 5
-DT_ALPHA_PLTRO = (DT_LOPROC + 0)
+DT_ALPHA_PLTRO = DT_LOPROC + 0
 DT_ALPHA_NUM = 1
 EF_PPC_EMB = 0x80000000
 EF_PPC_RELOCATABLE = 0x00010000
@@ -2844,8 +3424,8 @@ R_PPC_REL16_LO = 250
 R_PPC_REL16_HI = 251
 R_PPC_REL16_HA = 252
 R_PPC_TOC16 = 255
-DT_PPC_GOT = (DT_LOPROC + 0)
-DT_PPC_OPT = (DT_LOPROC + 1)
+DT_PPC_GOT = DT_LOPROC + 0
+DT_PPC_OPT = DT_LOPROC + 1
 DT_PPC_NUM = 2
 PPC_OPT_TLS = 1
 R_PPC64_NONE = R_PPC_NONE
@@ -2968,17 +3548,17 @@ R_PPC64_REL16_LO = 250
 R_PPC64_REL16_HI = 251
 R_PPC64_REL16_HA = 252
 EF_PPC64_ABI = 3
-DT_PPC64_GLINK = (DT_LOPROC + 0)
-DT_PPC64_OPD = (DT_LOPROC + 1)
-DT_PPC64_OPDSZ = (DT_LOPROC + 2)
-DT_PPC64_OPT = (DT_LOPROC + 3)
+DT_PPC64_GLINK = DT_LOPROC + 0
+DT_PPC64_OPD = DT_LOPROC + 1
+DT_PPC64_OPDSZ = DT_LOPROC + 2
+DT_PPC64_OPT = DT_LOPROC + 3
 DT_PPC64_NUM = 4
 PPC64_OPT_TLS = 1
 PPC64_OPT_MULTI_TOC = 2
 PPC64_OPT_LOCALENTRY = 4
 STO_PPC64_LOCAL_BIT = 5
-STO_PPC64_LOCAL_MASK = (7 << STO_PPC64_LOCAL_BIT)
-PPC64_LOCAL_ENTRY_OFFSET = lambda other: (((1 << (((other) & STO_PPC64_LOCAL_MASK) >> STO_PPC64_LOCAL_BIT)) >> 2) << 2) # type: ignore
+STO_PPC64_LOCAL_MASK = 7 << STO_PPC64_LOCAL_BIT
+PPC64_LOCAL_ENTRY_OFFSET = lambda other: ((1 << (((other) & STO_PPC64_LOCAL_MASK) >> STO_PPC64_LOCAL_BIT)) >> 2) << 2  # type: ignore
 EF_ARM_RELEXEC = 0x01
 EF_ARM_HASENTRY = 0x02
 EF_ARM_INTERWORK = 0x04
@@ -2996,10 +3576,10 @@ EF_ARM_ABI_FLOAT_HARD = 0x400
 EF_ARM_SYMSARESORTED = 0x04
 EF_ARM_DYNSYMSUSESEGIDX = 0x08
 EF_ARM_MAPSYMSFIRST = 0x10
-EF_ARM_EABIMASK = 0XFF000000
+EF_ARM_EABIMASK = 0xFF000000
 EF_ARM_BE8 = 0x00800000
 EF_ARM_LE8 = 0x00400000
-EF_ARM_EABI_VERSION = lambda flags: ((flags) & EF_ARM_EABIMASK) # type: ignore
+EF_ARM_EABI_VERSION = lambda flags: (flags) & EF_ARM_EABIMASK  # type: ignore
 EF_ARM_EABI_UNKNOWN = 0x00000000
 EF_ARM_EABI_VER1 = 0x01000000
 EF_ARM_EABI_VER2 = 0x02000000
@@ -3013,10 +3593,10 @@ SHF_ARM_COMDEF = 0x80000000
 PF_ARM_SB = 0x10000000
 PF_ARM_PI = 0x20000000
 PF_ARM_ABS = 0x40000000
-PT_ARM_EXIDX = (PT_LOPROC + 1)
-SHT_ARM_EXIDX = (SHT_LOPROC + 1)
-SHT_ARM_PREEMPTMAP = (SHT_LOPROC + 2)
-SHT_ARM_ATTRIBUTES = (SHT_LOPROC + 3)
+PT_ARM_EXIDX = PT_LOPROC + 1
+SHT_ARM_EXIDX = SHT_LOPROC + 1
+SHT_ARM_PREEMPTMAP = SHT_LOPROC + 2
+SHT_ARM_ATTRIBUTES = SHT_LOPROC + 3
 R_AARCH64_NONE = 0
 R_AARCH64_P32_ABS32 = 1
 R_AARCH64_P32_COPY = 180
@@ -3150,10 +3730,10 @@ R_AARCH64_TLS_DTPREL = 1029
 R_AARCH64_TLS_TPREL = 1030
 R_AARCH64_TLSDESC = 1031
 R_AARCH64_IRELATIVE = 1032
-PT_AARCH64_MEMTAG_MTE = (PT_LOPROC + 2)
-DT_AARCH64_BTI_PLT = (DT_LOPROC + 1)
-DT_AARCH64_PAC_PLT = (DT_LOPROC + 3)
-DT_AARCH64_VARIANT_PCS = (DT_LOPROC + 5)
+PT_AARCH64_MEMTAG_MTE = PT_LOPROC + 2
+DT_AARCH64_BTI_PLT = DT_LOPROC + 1
+DT_AARCH64_PAC_PLT = DT_LOPROC + 3
+DT_AARCH64_VARIANT_PCS = DT_LOPROC + 5
 DT_AARCH64_NUM = 6
 STO_AARCH64_VARIANT_PCS = 0x80
 R_ARM_NONE = 0
@@ -3338,26 +3918,26 @@ R_CKCORE_TLS_LDO32 = 55
 R_CKCORE_TLS_DTPMOD32 = 56
 R_CKCORE_TLS_DTPOFF32 = 57
 R_CKCORE_TLS_TPOFF32 = 58
-EF_CSKY_ABIMASK = 0XF0000000
-EF_CSKY_OTHER = 0X0FFF0000
-EF_CSKY_PROCESSOR = 0X0000FFFF
-EF_CSKY_ABIV1 = 0X10000000
-EF_CSKY_ABIV2 = 0X20000000
-SHT_CSKY_ATTRIBUTES = (SHT_LOPROC + 1)
-EF_IA_64_MASKOS = 0x0000000f
+EF_CSKY_ABIMASK = 0xF0000000
+EF_CSKY_OTHER = 0x0FFF0000
+EF_CSKY_PROCESSOR = 0x0000FFFF
+EF_CSKY_ABIV1 = 0x10000000
+EF_CSKY_ABIV2 = 0x20000000
+SHT_CSKY_ATTRIBUTES = SHT_LOPROC + 1
+EF_IA_64_MASKOS = 0x0000000F
 EF_IA_64_ABI64 = 0x00000010
-EF_IA_64_ARCH = 0xff000000
-PT_IA_64_ARCHEXT = (PT_LOPROC + 0)
-PT_IA_64_UNWIND = (PT_LOPROC + 1)
-PT_IA_64_HP_OPT_ANOT = (PT_LOOS + 0x12)
-PT_IA_64_HP_HSL_ANOT = (PT_LOOS + 0x13)
-PT_IA_64_HP_STACK = (PT_LOOS + 0x14)
+EF_IA_64_ARCH = 0xFF000000
+PT_IA_64_ARCHEXT = PT_LOPROC + 0
+PT_IA_64_UNWIND = PT_LOPROC + 1
+PT_IA_64_HP_OPT_ANOT = PT_LOOS + 0x12
+PT_IA_64_HP_HSL_ANOT = PT_LOOS + 0x13
+PT_IA_64_HP_STACK = PT_LOOS + 0x14
 PF_IA_64_NORECOV = 0x80000000
-SHT_IA_64_EXT = (SHT_LOPROC + 0)
-SHT_IA_64_UNWIND = (SHT_LOPROC + 1)
+SHT_IA_64_EXT = SHT_LOPROC + 0
+SHT_IA_64_UNWIND = SHT_LOPROC + 1
 SHF_IA_64_SHORT = 0x10000000
 SHF_IA_64_NORECOV = 0x20000000
-DT_IA_64_PLT_RESERVE = (DT_LOPROC + 0)
+DT_IA_64_PLT_RESERVE = DT_LOPROC + 0
 DT_IA_64_NUM = 1
 R_IA64_NONE = 0x00
 R_IA64_IMM14 = 0x21
@@ -3367,18 +3947,18 @@ R_IA64_DIR32MSB = 0x24
 R_IA64_DIR32LSB = 0x25
 R_IA64_DIR64MSB = 0x26
 R_IA64_DIR64LSB = 0x27
-R_IA64_GPREL22 = 0x2a
-R_IA64_GPREL64I = 0x2b
-R_IA64_GPREL32MSB = 0x2c
-R_IA64_GPREL32LSB = 0x2d
-R_IA64_GPREL64MSB = 0x2e
-R_IA64_GPREL64LSB = 0x2f
+R_IA64_GPREL22 = 0x2A
+R_IA64_GPREL64I = 0x2B
+R_IA64_GPREL32MSB = 0x2C
+R_IA64_GPREL32LSB = 0x2D
+R_IA64_GPREL64MSB = 0x2E
+R_IA64_GPREL64LSB = 0x2F
 R_IA64_LTOFF22 = 0x32
 R_IA64_LTOFF64I = 0x33
-R_IA64_PLTOFF22 = 0x3a
-R_IA64_PLTOFF64I = 0x3b
-R_IA64_PLTOFF64MSB = 0x3e
-R_IA64_PLTOFF64LSB = 0x3f
+R_IA64_PLTOFF22 = 0x3A
+R_IA64_PLTOFF64I = 0x3B
+R_IA64_PLTOFF64MSB = 0x3E
+R_IA64_PLTOFF64LSB = 0x3F
 R_IA64_FPTR64I = 0x43
 R_IA64_FPTR32MSB = 0x44
 R_IA64_FPTR32LSB = 0x45
@@ -3386,37 +3966,37 @@ R_IA64_FPTR64MSB = 0x46
 R_IA64_FPTR64LSB = 0x47
 R_IA64_PCREL60B = 0x48
 R_IA64_PCREL21B = 0x49
-R_IA64_PCREL21M = 0x4a
-R_IA64_PCREL21F = 0x4b
-R_IA64_PCREL32MSB = 0x4c
-R_IA64_PCREL32LSB = 0x4d
-R_IA64_PCREL64MSB = 0x4e
-R_IA64_PCREL64LSB = 0x4f
+R_IA64_PCREL21M = 0x4A
+R_IA64_PCREL21F = 0x4B
+R_IA64_PCREL32MSB = 0x4C
+R_IA64_PCREL32LSB = 0x4D
+R_IA64_PCREL64MSB = 0x4E
+R_IA64_PCREL64LSB = 0x4F
 R_IA64_LTOFF_FPTR22 = 0x52
 R_IA64_LTOFF_FPTR64I = 0x53
 R_IA64_LTOFF_FPTR32MSB = 0x54
 R_IA64_LTOFF_FPTR32LSB = 0x55
 R_IA64_LTOFF_FPTR64MSB = 0x56
 R_IA64_LTOFF_FPTR64LSB = 0x57
-R_IA64_SEGREL32MSB = 0x5c
-R_IA64_SEGREL32LSB = 0x5d
-R_IA64_SEGREL64MSB = 0x5e
-R_IA64_SEGREL64LSB = 0x5f
+R_IA64_SEGREL32MSB = 0x5C
+R_IA64_SEGREL32LSB = 0x5D
+R_IA64_SEGREL64MSB = 0x5E
+R_IA64_SEGREL64LSB = 0x5F
 R_IA64_SECREL32MSB = 0x64
 R_IA64_SECREL32LSB = 0x65
 R_IA64_SECREL64MSB = 0x66
 R_IA64_SECREL64LSB = 0x67
-R_IA64_REL32MSB = 0x6c
-R_IA64_REL32LSB = 0x6d
-R_IA64_REL64MSB = 0x6e
-R_IA64_REL64LSB = 0x6f
+R_IA64_REL32MSB = 0x6C
+R_IA64_REL32LSB = 0x6D
+R_IA64_REL64MSB = 0x6E
+R_IA64_REL64LSB = 0x6F
 R_IA64_LTV32MSB = 0x74
 R_IA64_LTV32LSB = 0x75
 R_IA64_LTV64MSB = 0x76
 R_IA64_LTV64LSB = 0x77
 R_IA64_PCREL21BI = 0x79
-R_IA64_PCREL22 = 0x7a
-R_IA64_PCREL64I = 0x7b
+R_IA64_PCREL22 = 0x7A
+R_IA64_PCREL64I = 0x7B
 R_IA64_IPLTMSB = 0x80
 R_IA64_IPLTLSB = 0x81
 R_IA64_COPY = 0x84
@@ -3428,19 +4008,19 @@ R_IA64_TPREL22 = 0x92
 R_IA64_TPREL64I = 0x93
 R_IA64_TPREL64MSB = 0x96
 R_IA64_TPREL64LSB = 0x97
-R_IA64_LTOFF_TPREL22 = 0x9a
-R_IA64_DTPMOD64MSB = 0xa6
-R_IA64_DTPMOD64LSB = 0xa7
-R_IA64_LTOFF_DTPMOD22 = 0xaa
-R_IA64_DTPREL14 = 0xb1
-R_IA64_DTPREL22 = 0xb2
-R_IA64_DTPREL64I = 0xb3
-R_IA64_DTPREL32MSB = 0xb4
-R_IA64_DTPREL32LSB = 0xb5
-R_IA64_DTPREL64MSB = 0xb6
-R_IA64_DTPREL64LSB = 0xb7
-R_IA64_LTOFF_DTPREL22 = 0xba
-EF_SH_MACH_MASK = 0x1f
+R_IA64_LTOFF_TPREL22 = 0x9A
+R_IA64_DTPMOD64MSB = 0xA6
+R_IA64_DTPMOD64LSB = 0xA7
+R_IA64_LTOFF_DTPMOD22 = 0xAA
+R_IA64_DTPREL14 = 0xB1
+R_IA64_DTPREL22 = 0xB2
+R_IA64_DTPREL64I = 0xB3
+R_IA64_DTPREL32MSB = 0xB4
+R_IA64_DTPREL32LSB = 0xB5
+R_IA64_DTPREL64MSB = 0xB6
+R_IA64_DTPREL64LSB = 0xB7
+R_IA64_LTOFF_DTPREL22 = 0xBA
+EF_SH_MACH_MASK = 0x1F
 EF_SH_UNKNOWN = 0x0
 EF_SH1 = 0x1
 EF_SH2 = 0x2
@@ -3450,9 +4030,9 @@ EF_SH3_DSP = 0x5
 EF_SH4AL_DSP = 0x6
 EF_SH3E = 0x8
 EF_SH4 = 0x9
-EF_SH2E = 0xb
-EF_SH4A = 0xc
-EF_SH2A = 0xd
+EF_SH2E = 0xB
+EF_SH4A = 0xC
+EF_SH2A = 0xD
 EF_SH4_NOFPU = 0x10
 EF_SH4A_NOFPU = 0x11
 EF_SH4_NOMMU_NOFPU = 0x12
@@ -3628,9 +4208,9 @@ R_X86_64_GOTPCRELX = 41
 R_X86_64_REX_GOTPCRELX = 42
 R_X86_64_NUM = 43
 SHT_X86_64_UNWIND = 0x70000001
-DT_X86_64_PLT = (DT_LOPROC + 0)
-DT_X86_64_PLTSZ = (DT_LOPROC + 1)
-DT_X86_64_PLTENT = (DT_LOPROC + 3)
+DT_X86_64_PLT = DT_LOPROC + 0
+DT_X86_64_PLTSZ = DT_LOPROC + 1
+DT_X86_64_PLTENT = DT_LOPROC + 3
 DT_X86_64_NUM = 4
 R_MN10300_NONE = 0
 R_MN10300_32 = 1
@@ -4070,9 +4650,9 @@ R_RISCV_SET_ULEB128 = 60
 R_RISCV_SUB_ULEB128 = 61
 R_RISCV_NUM = 62
 STO_RISCV_VARIANT_CC = 0x80
-SHT_RISCV_ATTRIBUTES = (SHT_LOPROC + 3)
-PT_RISCV_ATTRIBUTES = (PT_LOPROC + 3)
-DT_RISCV_VARIANT_CC = (DT_LOPROC + 1)
+SHT_RISCV_ATTRIBUTES = SHT_LOPROC + 3
+PT_RISCV_ATTRIBUTES = PT_LOPROC + 3
+DT_RISCV_VARIANT_CC = DT_LOPROC + 1
 R_BPF_NONE = 0
 R_BPF_64_64 = 1
 R_BPF_64_32 = 10
@@ -4236,10 +4816,10 @@ R_LARCH_SUB6 = 106
 R_LARCH_ADD_ULEB128 = 107
 R_LARCH_SUB_ULEB128 = 108
 R_LARCH_64_PCREL = 109
-EF_ARC_MACH_MSK = 0x000000ff
-EF_ARC_OSABI_MSK = 0x00000f00
-EF_ARC_ALL_MSK = (EF_ARC_MACH_MSK | EF_ARC_OSABI_MSK)
-SHT_ARC_ATTRIBUTES = (SHT_LOPROC + 1)
+EF_ARC_MACH_MSK = 0x000000FF
+EF_ARC_OSABI_MSK = 0x00000F00
+EF_ARC_ALL_MSK = EF_ARC_MACH_MSK | EF_ARC_OSABI_MSK
+SHT_ARC_ATTRIBUTES = SHT_LOPROC + 1
 R_ARC_NONE = 0x0
 R_ARC_8 = 0x1
 R_ARC_16 = 0x2
@@ -4389,7 +4969,7 @@ _IOFBF = 0
 _IOLBF = 1
 _IONBF = 2
 BUFSIZ = 8192
-EOF = (-1)
+EOF = -1
 SEEK_SET = 0
 SEEK_CUR = 1
 SEEK_END = 2
@@ -4402,9 +4982,9 @@ L_ctermid = 9
 L_cuserid = 9
 FOPEN_MAX = 16
 _PRINTF_NAN_LEN_MAX = 4
-RENAME_NOREPLACE = (1 << 0)
-RENAME_EXCHANGE = (1 << 1)
-RENAME_WHITEOUT = (1 << 2)
+RENAME_NOREPLACE = 1 << 0
+RENAME_EXCHANGE = 1 << 1
+RENAME_WHITEOUT = 1 << 2
 _SEMAPHORE_H = 1
 PROT_READ = 0x1
 PROT_WRITE = 0x2
@@ -4413,7 +4993,7 @@ PROT_SEM = 0x8
 PROT_NONE = 0x0
 PROT_GROWSDOWN = 0x01000000
 PROT_GROWSUP = 0x02000000
-MAP_TYPE = 0x0f
+MAP_TYPE = 0x0F
 MAP_FIXED = 0x10
 MAP_ANONYMOUS = 0x20
 MAP_POPULATE = 0x008000
@@ -4455,4 +5035,4 @@ MADV_COLLAPSE = 25
 MAP_FILE = 0
 PKEY_DISABLE_ACCESS = 0x1
 PKEY_DISABLE_WRITE = 0x2
-PKEY_ACCESS_MASK = (PKEY_DISABLE_ACCESS | PKEY_DISABLE_WRITE)
+PKEY_ACCESS_MASK = PKEY_DISABLE_ACCESS | PKEY_DISABLE_WRITE

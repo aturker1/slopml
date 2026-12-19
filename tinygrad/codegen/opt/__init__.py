@@ -3,17 +3,31 @@ from __future__ import annotations
 from enum import Enum, auto
 from dataclasses import dataclass
 
+
 class OptOps(Enum):
-  TC = auto(); SPLIT = auto(); PADTO = auto(); SWAP = auto() # noqa: E702
-  def __lt__(self, x:OptOps): return self.value < x.value
+  TC = auto()
+  SPLIT = auto()
+  PADTO = auto()
+  SWAP = auto()  # noqa: E702
+
+  def __lt__(self, x: OptOps):
+    return self.value < x.value
+
 
 @dataclass(frozen=True, order=True)
 class Opt:
   op: OptOps
-  axis: int|None = None
-  arg: int|tuple|None = None
-  def __repr__(self): return f"Opt(op={self.op}, axis={self.axis}, arg={self.arg})"
+  axis: int | None = None
+  arg: int | tuple | None = None
 
-class KernelOptError(Exception): pass
-def check(cond:bool, msg:str=""):
-  if not cond: raise KernelOptError(msg)
+  def __repr__(self):
+    return f"Opt(op={self.op}, axis={self.axis}, arg={self.arg})"
+
+
+class KernelOptError(Exception):
+  pass
+
+
+def check(cond: bool, msg: str = ""):
+  if not cond:
+    raise KernelOptError(msg)

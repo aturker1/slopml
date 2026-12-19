@@ -17,10 +17,12 @@ class MovementMixin(DTypeMixin):
     raise NotImplementedError
 
   @property
-  def shape(self) -> tuple[sint, ...]: return self._uop.shape
+  def shape(self) -> tuple[sint, ...]:
+    return self._uop.shape
 
   @property
-  def device(self) -> str|tuple[str, ...]|None: return self._uop.device
+  def device(self) -> str | tuple[str, ...] | None:
+    return self._uop.device
 
   # great functions you get!
   @property
@@ -55,7 +57,7 @@ class MovementMixin(DTypeMixin):
     """The number of elements in `max_shape`."""
     return prod(self.max_shape)
 
-  def size(self, dim:int|None=None) -> sint|tuple[sint, ...]:
+  def size(self, dim: int | None = None) -> sint | tuple[sint, ...]:
     """
     Returns the size of the tensor. If `dim` is specified, return the length along dimension `dim`. Otherwise return the shape of the tensor.
 
@@ -69,55 +71,66 @@ class MovementMixin(DTypeMixin):
     """
     return self.shape if dim is None else self.shape[dim]
 
-  def _normalize_indices(self, indices:list) -> list:
-    if len(ell := [i for i,x in enumerate(indices) if x is Ellipsis]) > 1: raise IndexError("indices can only have a single ellipsis")
+  def _normalize_indices(self, indices: list) -> list:
+    if len(ell := [i for i, x in enumerate(indices) if x is Ellipsis]) > 1:
+      raise IndexError("indices can only have a single ellipsis")
     num_real = len(indices) - len(ell) - sum(1 for i in indices if i is None)
-    if num_real > self.ndim: raise IndexError(f"too many indices ({num_real}) for {self.ndim}D")
+    if num_real > self.ndim:
+      raise IndexError(f"too many indices ({num_real}) for {self.ndim}D")
     fill_idx = ell[0] if ell else len(indices)
-    indices[fill_idx:fill_idx+1] = [slice(None)] * (self.ndim - num_real)
+    indices[fill_idx : fill_idx + 1] = [slice(None)] * (self.ndim - num_real)
     return indices
 
   def _resolve_dim(self, dim: int, *, extra: int = 0) -> int:
     total = self.ndim + extra
-    if not -max(1, total) <= dim <= max(1, total) - 1: raise IndexError(f"{dim=} out of range {[-max(1, total), max(1, total) - 1]}")
+    if not -max(1, total) <= dim <= max(1, total) - 1:
+      raise IndexError(f"{dim=} out of range {[-max(1, total), max(1, total) - 1]}")
     return dim + total if dim < 0 else dim
 
   def _parse_view_index(self, index, size: sint) -> dict:
     # parses a single slice/int/None/sint index into {boundary, stride, size, collapse_dim}
     from tinygrad.uop.ops import UOp, sint
+
     match index:
-      case None: return {"size":1, "boundary":(0,1), "stride":1, "collapse_dim":False}
-      case int() | UOp(): # sint
-        if resolve(index >= size, False) or resolve(index < -size, False): raise IndexError(f"{index=} is out of bounds with {size=}")
+      case None:
+        return {"size": 1, "boundary": (0, 1), "stride": 1, "collapse_dim": False}
+      case int() | UOp():  # sint
+        if resolve(index >= size, False) or resolve(index < -size, False):
+          raise IndexError(f"{index=} is out of bounds with {size=}")
         b = (index < 0).where(index + size, index) if isinstance(index, UOp) else index + size if index < 0 else index
-        return {"size":size, "boundary":(b, b+1), "stride":1, "collapse_dim":True}
+        return {"size": size, "boundary": (b, b + 1), "stride": 1, "collapse_dim": True}
       case slice():
         if not all(s is None or isinstance(s, sint) for s in (index.start, index.stop, index.step)):
           raise TypeError(f"slice {index=} is not supported")
-        if resolve(index.step == 0, False): raise ValueError(f"{index=} cannot have 0 as step")
+        if resolve(index.step == 0, False):
+          raise ValueError(f"{index=} cannot have 0 as step")
         start, stop = 0 if index.start is None else index.start, size if index.stop is None else index.stop
         step = 1 if index.step is None else index.step
         # resolve negative int bounds against the (possibly symbolic) size, like slice.indices
-        if isinstance(start, int) and start < 0: start = start + size
-        if isinstance(stop, int) and stop < 0: stop = stop + size
+        if isinstance(start, int) and start < 0:
+          start = start + size
+        if isinstance(stop, int) and stop < 0:
+          stop = stop + size
         if all_int((start, stop, step)):
           # handle int slicing (clamp, stride)
           *bound, stride = index.indices(int(size.vmax) if isinstance(size, UOp) else size)
-          bound = [0, 0] if stride * (bound[1] - bound[0]) < 0 else ([bound[1]+1, bound[0]+1] if stride < 0 else bound)
-          return {"size":ceildiv(bound[1]-bound[0], abs(stride)), "boundary":tuple(bound), "stride":stride, "collapse_dim":False}
-        if resolve(step == 1, False) and resolve((stop-start) >= 0, False):
-          return {"size":stop-start, "boundary":(start, stop), "stride":step, "collapse_dim":False}
+          bound = [0, 0] if stride * (bound[1] - bound[0]) < 0 else ([bound[1] + 1, bound[0] + 1] if stride < 0 else bound)
+          return {"size": ceildiv(bound[1] - bound[0], abs(stride)), "boundary": tuple(bound), "stride": stride, "collapse_dim": False}
+        if resolve(step == 1, False) and resolve((stop - start) >= 0, False):
+          return {"size": stop - start, "boundary": (start, stop), "stride": step, "collapse_dim": False}
         raise TypeError(f"slice {index=} is not supported")
-      case _: raise IndexError(f"{type(index).__name__} indexing is not supported")
+      case _:
+        raise IndexError(f"{type(index).__name__} indexing is not supported")
 
-  def _apply_view_ops(self, mops:list) -> Self:
+  def _apply_view_ops(self, mops: list) -> Self:
     # applies shrink + flip + stride from a list of parsed view indices
     # flip negative strides
     x = self.shrink(tuple(m["boundary"] for m in mops)).flip(tuple(i for i, m in enumerate(mops) if m["stride"] < 0))
     strides = tuple(abs(m["stride"]) for m in mops)
     # apply stride
     if any(st != 1 for st in strides):
-      if not all_int(x.shape): raise RuntimeError("symbolic shape not supported")
+      if not all_int(x.shape):
+        raise RuntimeError("symbolic shape not supported")
       x = x.pad_to(tuple(round_up(s, st) for s, st in zip(x.shape, strides)))
       x = x.reshape(tuple(flatten((s // st, st) for s, st in zip(x.shape, strides))))
       x = x.shrink_to(tuple(flatten((s, 1) for s in x.shape[::2]))).reshape(x.shape[::2])
@@ -127,7 +140,8 @@ class MovementMixin(DTypeMixin):
     if self.shape == new_shape:
       return self
     # shapes align right and a missing leading dim is a 1 on either side
-    if self.ndim > len(new_shape): return self._broadcast_to(_align_left(self.shape, new_shape)[1]).reshape(new_shape)
+    if self.ndim > len(new_shape):
+      return self._broadcast_to(_align_left(self.shape, new_shape)[1]).reshape(new_shape)
     # first unsqueeze left with 1s https://data-apis.org/array-api/latest/API_specification/broadcasting.html
     shape, _ = _align_left(self.shape, new_shape)
     # for each dimension, check either dim is 1, or it does not change
@@ -177,10 +191,10 @@ class MovementMixin(DTypeMixin):
       raise ValueError(f"size mismatch, can't reshape ({self.shape}) -> ({new_shape})")
     return self._mop(Ops.RESHAPE, arg=new_shape)
 
-  def pad(self, arg:tuple[tuple[sint, sint] | None, ...]) -> Self:
+  def pad(self, arg: tuple[tuple[sint, sint] | None, ...]) -> Self:
     if self.ndim != len(arg):
       raise ValueError(f"{self.ndim=} != {len(arg)=}")
-    return self._mop(Ops.PAD, tuple((x[0], s+x[0]+x[1]) if x is not None else (0, s) for x, s in zip(arg, self.shape)))
+    return self._mop(Ops.PAD, tuple((x[0], s + x[0] + x[1]) if x is not None else (0, s) for x, s in zip(arg, self.shape)))
 
   def shrink(self, arg: tuple[tuple[sint, sint] | None, ...]) -> Self:
     """
@@ -201,7 +215,7 @@ class MovementMixin(DTypeMixin):
     """
     if self.ndim != len(arg):
       raise ValueError(f"{self.ndim=} != {len(arg)=}")
-    return self._mop(Ops.SHRINK, arg=[(x[0], x[1]-x[0]) if x is not None else (0, s) for x, s in zip(arg, self.shape)])
+    return self._mop(Ops.SHRINK, arg=[(x[0], x[1] - x[0]) if x is not None else (0, s) for x, s in zip(arg, self.shape)])
 
   def permute(self, order, *args) -> Self:
     """
@@ -244,19 +258,20 @@ class MovementMixin(DTypeMixin):
       raise RuntimeError(f"dim can appear at most once, getting {axis_arg}")
     ret = self
     for axis in axis_arg:
-      if resolve((n:=ret.shape[axis]) <= 1, False): continue
+      if resolve((n := ret.shape[axis]) <= 1, False):
+        continue
       x = ret.transpose(0, axis)
-      bounds, crop = (None,) * (x.ndim-1), tuple((0, s) for s in x.shape[1:])
-      tail = tuple(s if resolve(s > 0, False) else s+1 for s in x.shape[1:])
-      m, tail_pad = n if resolve(n >= 2, False) else n+2, tuple((0, s) for s in tail)
+      bounds, crop = (None,) * (x.ndim - 1), tuple((0, s) for s in x.shape[1:])
+      tail = tuple(s if resolve(s > 0, False) else s + 1 for s in x.shape[1:])
+      m, tail_pad = n if resolve(n >= 2, False) else n + 2, tuple((0, s) for s in tail)
       # Place values on an anti-diagonal, transpose it, then extract the anti-diagonal.
       # Pad possibly empty dimensions before reshaping, then crop them back afterwards.
-      x = x._mop(Ops.PAD, ((0, m),)+tail_pad).reshape(m, 1, *tail)
-      x = x._mop(Ops.PAD, ((0, m), (0, m-1))+tail_pad).reshape(m*(m-1), *tail)
-      x = x._mop(Ops.PAD, ((m-1, m*m),)+tail_pad).reshape(m, m, *tail).transpose(0, 1).reshape(m*m, *tail)
-      x = x._mop(Ops.SHRINK, ((m-1, m*(m-1)),)+tail_pad).reshape(m, m-1, *tail)
-      x = x.shrink((None, (0, 1))+bounds).reshape(m, *tail)
-      ret = x.shrink(((m-n, m),)+crop).transpose(0, axis)
+      x = x._mop(Ops.PAD, ((0, m),) + tail_pad).reshape(m, 1, *tail)
+      x = x._mop(Ops.PAD, ((0, m), (0, m - 1)) + tail_pad).reshape(m * (m - 1), *tail)
+      x = x._mop(Ops.PAD, ((m - 1, m * m),) + tail_pad).reshape(m, m, *tail).transpose(0, 1).reshape(m * m, *tail)
+      x = x._mop(Ops.SHRINK, ((m - 1, m * (m - 1)),) + tail_pad).reshape(m, m - 1, *tail)
+      x = x.shrink((None, (0, 1)) + bounds).reshape(m, *tail)
+      ret = x.shrink(((m - n, m),) + crop).transpose(0, axis)
     return ret
 
   def stack(self, *args: Self, dim: int = 0) -> Self:
@@ -275,7 +290,7 @@ class MovementMixin(DTypeMixin):
     dim = tensors[0]._resolve_dim(dim, extra=True)
     assert all(t.shape == tensors[0].shape for t in tensors), f"all shapes must match for stack, got {[t.shape for t in tensors]}"
     ret = tensors[0]._mop(Ops.STACK, arg=tuple(t._uop for t in tensors[1:]))
-    return ret.permute(tuple(range(1, dim+1)) + (0,) + tuple(range(dim+1, ret.ndim)))
+    return ret.permute(tuple(range(1, dim + 1)) + (0,) + tuple(range(dim + 1, ret.ndim)))
 
   # **** high level ****
 
@@ -283,7 +298,7 @@ class MovementMixin(DTypeMixin):
     return self.shrink(tuple([None if ns is None else (0, ns) for ns in argfix(shape, *args)]))
 
   def pad_to(self, shape, *args) -> Self:
-    return self._mop(Ops.PAD, tuple((0, s if ns is None else ns) for s,ns in zip(self.shape, argfix(shape, *args), strict=True)))
+    return self._mop(Ops.PAD, tuple((0, s if ns is None else ns) for s, ns in zip(self.shape, argfix(shape, *args), strict=True)))
 
   def view(self, shape, *args) -> Self:
     """`.view` is an alias for `.reshape`."""
@@ -309,7 +324,7 @@ class MovementMixin(DTypeMixin):
     ```
     """
     dims = range(self.ndim) if dim is None else [self._resolve_dim(d) for d in make_tuple(dim, 1)]
-    return self.reshape(tuple(s for i,s in enumerate(self.shape) if i not in dims or s != 1))
+    return self.reshape(tuple(s for i, s in enumerate(self.shape) if i not in dims or s != 1))
 
   def unsqueeze(self, dim: int) -> Self:
     """
@@ -399,33 +414,41 @@ class MovementMixin(DTypeMixin):
       lparens, rparens = [i for i, tok in enumerate(tokens) if tok == "("], [i for i, tok in enumerate(tokens) if tok == ")"]
       pairs = list(zip(lparens, rparens))
       assert len(lparens) == len(rparens) and sorted(flatten(pairs)) == flatten(pairs), "bracket mismatch"
-      return [tok for tok in tokens if tok not in ("(", ")")], [(lp - 2*i, rp - 1 - 2*i) for i, (lp, rp) in enumerate(pairs)]
+      return [tok for tok in tokens if tok not in ("(", ")")], [(lp - 2 * i, rp - 1 - 2 * i) for i, (lp, rp) in enumerate(pairs)]
 
     assert formula.count("->") == 1, 'need exactly one "->" in formula'
     (lhs, unflatten_dims), (rhs, flatten_dims) = map(parse_side, formula.split("->"))
 
-    for name in sizes: assert name in lhs, f"axis {name} is not used in transform"
+    for name in sizes:
+      assert name in lhs, f"axis {name} is not used in transform"
     assert sorted(lhs) == sorted(rhs) and len(lhs) == len(set(lhs)), f"name mismatch in {formula}"
-    for name in lhs: assert name == "..." or (name.isidentifier() and "_" not in (name[0], name[-1])), f"invalid axis name {name}"
+    for name in lhs:
+      assert name == "..." or (name.isidentifier() and "_" not in (name[0], name[-1])), f"invalid axis name {name}"
     assert "..." not in flatten([lhs[s:e] for s, e in unflatten_dims]), f"cannot have collapsed ellipsis (...) in lhs of {formula}"
 
     # resolve ellipsis
     if "..." in lhs:
       ell_len = len(self.shape) - len(lhs) + 1 + sum(e - s - 1 for s, e in unflatten_dims)
-      lhs, rhs = map(lambda l: l[:(i := l.index("..."))] + [f"...{j}" for j in range(ell_len)] + l[i + 1:], (lhs, rhs))
-      def newdims(side, s, e): return (s + (ell_len - 1 if "...0" in side[:s] else 0), e + (ell_len - 1 if "...0" in side[:e] else 0))
+      lhs, rhs = map(lambda l: l[: (i := l.index("..."))] + [f"...{j}" for j in range(ell_len)] + l[i + 1 :], (lhs, rhs))
+
+      def newdims(side, s, e):
+        return (s + (ell_len - 1 if "...0" in side[:s] else 0), e + (ell_len - 1 if "...0" in side[:e] else 0))
+
       unflatten_dims, flatten_dims = [newdims(lhs, s, e) for s, e in unflatten_dims], [newdims(rhs, s, e) for s, e in flatten_dims]
 
     # unflatten -> permute -> flatten
     t = self
-    for start, end in unflatten_dims: t = t.unflatten(start, tuple(sizes.get(lhs[i], -1) for i in range(start, end)))
+    for start, end in unflatten_dims:
+      t = t.unflatten(start, tuple(sizes.get(lhs[i], -1) for i in range(start, end)))
     for i, name in enumerate(lhs):
-      if name in sizes: assert sizes[name] == t.shape[i], f"size provided for dimension {name} incorrect"
+      if name in sizes:
+        assert sizes[name] == t.shape[i], f"size provided for dimension {name} incorrect"
     t = t.permute([lhs.index(name) for name in rhs])
-    for start, end in reversed(flatten_dims): t = t.flatten(start, end - 1) if start < end else t.unsqueeze(start)
+    for start, end in reversed(flatten_dims):
+      t = t.flatten(start, end - 1) if start < end else t.unsqueeze(start)
     return t
 
-  def split(self, sizes:int|Sequence[int], dim:int=0) -> tuple[Self, ...]:
+  def split(self, sizes: int | Sequence[int], dim: int = 0) -> tuple[Self, ...]:
     """
     Splits the tensor into chunks along the dimension specified by `dim`.
     If `sizes` is an integer, it splits into equally sized chunks if possible, otherwise the last chunk will be smaller.
@@ -447,12 +470,13 @@ class MovementMixin(DTypeMixin):
     dim = self._resolve_dim(dim)
     dim_sz = self.shape[dim]
     assert isinstance(dim_sz, int), f"does not support symbolic shape in split dimension {dim}: {self.shape}"
-    if isinstance(sizes, int): sizes = [min(sizes, dim_sz-i) for i in range(0, max(1, dim_sz), max(1, sizes))]
+    if isinstance(sizes, int):
+      sizes = [min(sizes, dim_sz - i) for i in range(0, max(1, dim_sz), max(1, sizes))]
     assert sum(sizes) == dim_sz, f"expect sizes to sum exactly to {dim_sz}, but got {sum(sizes)}"
     bounds = itertools.pairwise(itertools.accumulate(sizes, initial=0))
     return tuple(self.shrink(tuple(b if j == dim else None for j in range(self.ndim))) for b in bounds)
 
-  def chunk(self, chunks:int, dim:int=0) -> list[Self]:
+  def chunk(self, chunks: int, dim: int = 0) -> list[Self]:
     """
     Splits the tensor into `chunks` number of chunks along the dimension `dim`.
     If the tensor size along `dim` is not divisible by `chunks`, all returned chunks will be the same size except the last one.
@@ -475,9 +499,9 @@ class MovementMixin(DTypeMixin):
     dim_sz = self.shape[dim]
     assert isinstance(dim_sz, int), f"does not support symbolic shape in split dimension {dim}: {self.shape}"
     assert chunks > 0, f"expect chunks to be greater than 0, got: {chunks}"
-    return list(self.split(ceildiv(dim_sz, chunks) if dim_sz else [0]*chunks, dim=dim))
+    return list(self.split(ceildiv(dim_sz, chunks) if dim_sz else [0] * chunks, dim=dim))
 
-  def meshgrid(self, *args, indexing:str="ij") -> tuple[Self, ...]:
+  def meshgrid(self, *args, indexing: str = "ij") -> tuple[Self, ...]:
     """
     Generates coordinate matrices from coordinate vectors.
     Input tensors can be scalars or 1D tensors.
@@ -497,10 +521,12 @@ class MovementMixin(DTypeMixin):
     print(grid_y.numpy())
     ```
     """
-    if indexing not in ("ij", "xy"): raise RuntimeError(f'indexing must be in ("ij", "xy"), got {indexing}')
-    if len(tensors:=(self, *args)) == 1: return tensors
+    if indexing not in ("ij", "xy"):
+      raise RuntimeError(f'indexing must be in ("ij", "xy"), got {indexing}')
+    if len(tensors := (self, *args)) == 1:
+      return tensors
     basis = tuple(range(len(tensors))) if indexing == "ij" else (1, 0) + tuple(range(2, len(tensors)))
-    tensors = tuple(t.reshape((-1,) + (1,)*(len(args) - i)) for i,t in zip(basis, tensors))
+    tensors = tuple(t.reshape((-1,) + (1,) * (len(args) - i)) for i, t in zip(basis, tensors))
     output_shape = _broadcast_shape(*(t.shape for t in tensors))
     return tuple(t._broadcast_to(output_shape) for t in tensors)
 
@@ -512,10 +538,11 @@ class MovementMixin(DTypeMixin):
     print(Tensor([1, 2, 3]).diag().numpy())
     ```
     """
-    if self.ndim != 1: raise ValueError(f"expect input to be 1-D, getting {self.ndim}-D")
-    return self.unsqueeze(-1).pad_to((None, 1+(n:=self.shape[0]))).flatten().shrink_to((n*n,)).reshape(n,n)
+    if self.ndim != 1:
+      raise ValueError(f"expect input to be 1-D, getting {self.ndim}-D")
+    return self.unsqueeze(-1).pad_to((None, 1 + (n := self.shape[0]))).flatten().shrink_to((n * n,)).reshape(n, n)
 
-  def diagonal(self, offset:int=0, dim1:int=0, dim2:int=1) -> Self:
+  def diagonal(self, offset: int = 0, dim1: int = 0, dim2: int = 1) -> Self:
     """
     Returns a view of the diagonal elements with respect to `dim1` and `dim2`.
     `offset` controls which diagonal: 0 is main, positive is above, negative is below.
@@ -531,15 +558,19 @@ class MovementMixin(DTypeMixin):
     print(t.diagonal(offset=1).numpy())
     ```
     """
-    if (dim1:=self._resolve_dim(dim1)) == (dim2:=self._resolve_dim(dim2)): raise RuntimeError("dim1 and dim2 cannot be the same dimension")
+    if (dim1 := self._resolve_dim(dim1)) == (dim2 := self._resolve_dim(dim2)):
+      raise RuntimeError("dim1 and dim2 cannot be the same dimension")
     x = self.permute(*[i for i in range(self.ndim) if i != dim1 and i != dim2], dim1, dim2)
-    if offset >= 0: x = x.shrink(tuple(None for _ in x.shape[:-1]) + ((offset, x.shape[-1]),))
-    else: x = x.shrink(tuple(None for _ in x.shape[:-2]) + ((-offset, x.shape[-2]), None))
-    if (d := min(int(x.shape[-2]), int(x.shape[-1]))) <= 0: return x.reshape(*x.shape[:-2], 0)
+    if offset >= 0:
+      x = x.shrink(tuple(None for _ in x.shape[:-1]) + ((offset, x.shape[-1]),))
+    else:
+      x = x.shrink(tuple(None for _ in x.shape[:-2]) + ((-offset, x.shape[-2]), None))
+    if (d := min(int(x.shape[-2]), int(x.shape[-1]))) <= 0:
+      return x.reshape(*x.shape[:-2], 0)
     nones, x = tuple(None for _ in x.shape[:-2]), x.shrink_to(tuple(None for _ in x.shape[:-2]) + (d, d))
-    return x.flatten(-2).pad_to(nones+(d*(d+1),)).unflatten(-1, (d, d+1)).shrink_to(nones+(None, 1)).squeeze(-1)
+    return x.flatten(-2).pad_to(nones + (d * (d + 1),)).unflatten(-1, (d, d + 1)).shrink_to(nones + (None, 1)).squeeze(-1)
 
-  def roll(self, shifts:int|tuple[int, ...], dims:int|tuple[int, ...]|None=None) -> Self:
+  def roll(self, shifts: int | tuple[int, ...], dims: int | tuple[int, ...] | None = None) -> Self:
     """
     Rolls the tensor along specified dimension(s).
     The rolling operation is circular, meaning that elements that go beyond the edge are wrapped around to the beginning of the dimension.
@@ -552,13 +583,17 @@ class MovementMixin(DTypeMixin):
     print(t.roll(shifts=-1, dims=0).numpy())
     ```
     """
-    if dims is None: return self.flatten().roll(shifts, 0).reshape(self.shape)
+    if dims is None:
+      return self.flatten().roll(shifts, 0).reshape(self.shape)
     dims, shifts = tuple(self._resolve_dim(d) for d in make_tuple(dims, 1)), make_tuple(shifts, 1)
-    if len(dims) != len(shifts): raise RuntimeError(f"{len(dims)=} != {len(shifts)=}")
-    if 0 in self.shape: return self
+    if len(dims) != len(shifts):
+      raise RuntimeError(f"{len(dims)=} != {len(shifts)=}")
+    if 0 in self.shape:
+      return self
     shift = [0] * self.ndim
-    for d, s in zip(dims, shifts): shift[d] += s
-    shrink_arg = tuple((delta:=n-s%n, delta+n) if i in dims else None for i, (n, s) in enumerate(zip(self.shape, shift)))
+    for d, s in zip(dims, shifts):
+      shift[d] += s
+    shrink_arg = tuple((delta := n - s % n, delta + n) if i in dims else None for i, (n, s) in enumerate(zip(self.shape, shift)))
     return self.repeat(*tuple(2 if i in dims else 1 for i in range(self.ndim))).shrink(shrink_arg)
 
   # *** movement ops with expand ***
@@ -593,7 +628,8 @@ class MovementMixin(DTypeMixin):
     ```
     """
     repeats = argfix(repeats, *args)
-    if any(resolve(r < 0, False) for r in repeats): raise RuntimeError(f"repeats should be non negative, got {repeats} instead")
+    if any(resolve(r < 0, False) for r in repeats):
+      raise RuntimeError(f"repeats should be non negative, got {repeats} instead")
     base_shape = _align_left(self.shape, repeats)[0]
     unsqueezed_shape = flatten([[s] if r == 1 else [1, s] for r, s in zip(repeats, base_shape)])
     expanded_shape = flatten([[s] if r == 1 else [r, s] for r, s in zip(repeats, base_shape)])
@@ -622,7 +658,7 @@ class MovementMixin(DTypeMixin):
     # permute to move reduce to the end
     return x.permute(*range(len(noop)), *[len(noop) + i * 2 + 1 for i in range(len(i_))], *[len(noop) + i * 2 for i in range(len(i_))])
 
-  def unfold(self, dim:int, size, step:int) -> Self:
+  def unfold(self, dim: int, size, step: int) -> Self:
     """
     Unfolds the tensor along dimension `dim` into overlapping windows.
 
@@ -639,10 +675,14 @@ class MovementMixin(DTypeMixin):
     print("\\n".join([repr(x.numpy()) for x in unfolded]))
     ```
     """
-    if size < 0: raise RuntimeError(f'size must be >= 0 but got {size=}')
-    if step <= 0: raise RuntimeError(f'step must be > 0 but got {step=}')
-    if size > self.shape[dim]: raise RuntimeError(f'maximum size for tensor at dimension {dim} is {self.shape[dim]} but size is {size}')
+    if size < 0:
+      raise RuntimeError(f"size must be >= 0 but got {size=}")
+    if step <= 0:
+      raise RuntimeError(f"step must be > 0 but got {step=}")
+    if size > self.shape[dim]:
+      raise RuntimeError(f"maximum size for tensor at dimension {dim} is {self.shape[dim]} but size is {size}")
     dim = self._resolve_dim(dim)
-    if self.shape[dim] == 0: return self.reshape(*self.shape[:dim], 1, *self.shape[dim+1:], 0)
+    if self.shape[dim] == 0:
+      return self.reshape(*self.shape[:dim], 1, *self.shape[dim + 1 :], 0)
     perm_to_last = tuple(i for i in range(self.ndim) if i != dim) + (dim,)
     return self.permute(perm_to_last)._pool((size,), step).permute(argsort(perm_to_last) + (self.ndim,))

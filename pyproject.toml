@@ -191,7 +191,6 @@ indent-width = 2
 exclude = [
   ".git/",
   "docs/",
-  "extra/",
   "test/external/mlperf_resnet",
   "test/external/mlperf_unet3d",
 ]
@@ -260,4 +259,6 @@ select = [
 "test/amd/**/*.py" = ["F403", "F405"]
 
 [tool.ruff.format]
-exclude = ["*"]
+indent-style = "space"
+quote-style = "double"
+line-ending = "lf"
