@@ -117,7 +117,20 @@ def broadcast_and_devec_wmma(b: UOp):
   return UOp.stack(*src).reshape(b.shape)
 
 
-pm_expand_broadcast = PatternMatcher([
+pm_wmma_add = PatternMatcher([
+  (UPat(Ops.WMMA, name="wmma") + UPat.var("add"), lambda add, wmma: UOp(wmma.op, src=(wmma.src[0], wmma.src[1], wmma.src[2] + add), arg=wmma.arg)),
+  # push permute/reshape to the other side of the add
+  (
+    UPat(Ops.PERMUTE, src=(UPat(Ops.WMMA, name="wmma"), UPat()), name="permute") + UPat.var("add"),
+    lambda wmma, permute, add: (wmma + add.permute(argsort(permute.marg))).permute(permute.marg),
+  ),
+  (
+    UPat(Ops.PERMUTE, src=(UPat(Ops.RESHAPE, src=(UPat(Ops.WMMA, name="wmma"), UPat()), name="reshape"), UPat()), name="permute") + UPat.var("add"),
+    lambda wmma, reshape, permute, add: (wmma + add.permute(argsort(permute.marg)).reshape(wmma.shape)).reshape(reshape.shape).permute(permute.marg),
+  ),
+])
+
+pm_expand_broadcast = pm_wmma_add + PatternMatcher([
   (UPat(GroupOp.Binary | GroupOp.Ternary | {Ops.STORE}, name="x"), expand_broadcast),
   (UPat(Ops.WMMA, name="b"), broadcast_and_devec_wmma),
 ])
@@ -248,7 +261,8 @@ def lower_reduce(ctx: itertools.count, r: UOp):
 
 
 pm_reduce_local = (
-  PatternMatcher([
+  pm_wmma_add
+  + PatternMatcher([
     # fix group for reduce
     (UPat(Ops.REDUCE, name="x"), fix_group_for_reduce),
     # remove reduces
