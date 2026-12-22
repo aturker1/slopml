@@ -23,6 +23,19 @@ class TestMetal(unittest.TestCase):
     self.assertEqual(generic.uop.op, Ops.REDUCE)
     self.assertEqual(len(generic.uop.arg), 2)
 
+  def test_matmul_int8(self):
+    rng = np.random.default_rng(1)
+    a_np = rng.integers(-1, 1, size=(64, 64)).astype(np.int8)
+    b_np = rng.integers(-1, 1, size=(64, 64)).astype(np.int8)
+    expected = a_np.astype(np.int32) @ b_np.astype(np.int32)
+    a = Tensor(a_np.copy(), device="METAL", dtype=dtypes.int8).realize()
+    b = Tensor(b_np.copy(), device="METAL", dtype=dtypes.int8).realize()
+    for out_dtype in (dtypes.int32, dtypes.int8):
+      out = a.matmul(b, dtype=out_dtype).realize()
+      Device["METAL"].synchronize()
+      got = out.numpy()
+      np.testing.assert_array_equal(got, expected.astype(np.int8) if out_dtype is dtypes.int8 else expected)
+
   def test_matmul_mpp(self):
     rng = np.random.default_rng(0)
     a_np = rng.integers(-1, 2, size=(128, 128)).astype(np.float32)

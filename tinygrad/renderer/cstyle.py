@@ -3,7 +3,7 @@ import math
 from collections import defaultdict, Counter
 from tinygrad.renderer import tc, Renderer
 from tinygrad.renderer.metal_mpp import MPPCodegen, MPPPlan
-from tinygrad.uop.ops import GroupOp, Ops, UOp, PatternMatcher, UPat, NativeInfo, range_str, axis_letters, promo_dtype
+from tinygrad.uop.ops import GroupOp, Ops, UOp, PatternMatcher, UPat, NativeInfo, range_str, axis_letters, promo_dtype, AxisType
 from tinygrad.helpers import strip_parens, getenv, prod, dedup, Target, FLOAT16
 from tinygrad.dtype import dtypes, DType, AddrSpace, truncate, to_storage_scalar
 
@@ -579,6 +579,14 @@ class MetalRenderer(CStyleLanguage):
   string_rewrite = (
     PatternMatcher([
       (
+        UPat(Ops.RANGE, name="x"),
+        lambda ctx, x: (
+          f"#pragma unroll {ctx._mpp_reduce_unroll}\nfor ({ctx.render_dtype(x.dtype)} {ctx[x]} = 0; {ctx[x]} < {ctx[x.src[0]]}; {ctx[x]}++) {{"
+          if getattr(ctx, "_mpp_reduce_unroll", 0) and x.axis_type is AxisType.WEAK
+          else None
+        ),
+      ),
+      (
         UPat(Ops.BITCAST, name="x"),
         lambda ctx, x: (
           f"as_type<{ctx.render_dtype(x.dtype)}>(({ctx.render_dtype(x.src[0].dtype)})({ctx[x.src[0]]}))"
@@ -590,7 +598,22 @@ class MetalRenderer(CStyleLanguage):
     + base_rewrite
   )
 
+  def render(self, uops):
+    mpp = [u for u in uops if u.op is Ops.WMMA and u.arg[0] == (32, 16, 16)]
+    self._mpp_reduce_unroll = 4 if any(u.arg[1] == dtypes.int8 for u in mpp) else 2 if mpp else 0
+    return super().render(uops)
+
   def _render_dtype(self, dtype, sz=1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False):
+    if dtype == dtypes.int8 and sz in (2, 4) and addrspace in (AddrSpace.ALU, AddrSpace.LOCAL, AddrSpace.GLOBAL):
+      prefix = (
+        self.buffer_prefix
+        if addrspace == AddrSpace.GLOBAL
+        else self.smem_prefix
+        if addrspace == AddrSpace.LOCAL and self.smem_prefix_for_cast
+        else ""
+      )
+      suffix = "*" if addrspace in (AddrSpace.LOCAL, AddrSpace.GLOBAL) or override_ptr else ""
+      return f"{prefix}char{sz}{suffix}"
     if sz > 4 and addrspace in (AddrSpace.ALU, AddrSpace.REG) and not override_ptr:
       return f"metal::vec<{self.render_dtype(dtype)}, {sz}>"
     return super()._render_dtype(dtype, sz, addrspace, mutable, override_ptr)

@@ -38,7 +38,12 @@ def hand_coded_optimizations(k: Scheduler) -> Scheduler:
         rngs[idx] = tk.apply_opt(Opt(OptOps.SPLIT, tk.rngs.index(rngs[idx]), (size, atype)))[0]
 
       if tk.selected_tc is not None and tk.selected_tc.dims == (32, 16, 16):
-        mu, nu, ml, nl = (4, 1, 2, 4) if tk.selected_tc.dtype_in == dtypes.bfloat16 else (2, 2, 4, 2)
+        if tk.selected_tc.dtype_in == dtypes.int8:
+          mu, nu, ml, nl = 4, 1, 1, 8
+        elif tk.selected_tc.dtype_in == dtypes.bfloat16:
+          mu, nu, ml, nl = 4, 1, 2, 4
+        else:
+          mu, nu, ml, nl = 2, 2, 4, 2
 
         def split_if(idx, size, atype):
           if size > 1 and rngs[idx].src[0].divides(size) is not None:

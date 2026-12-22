@@ -288,5 +288,5 @@ metal_mpp = [
     allow_k_mismatch=True,
     metal_mpp=True,
   )
-  for di, do in [(dtypes.float, dtypes.float), (dtypes.bfloat16, dtypes.float)]
+  for di, do in [(dtypes.float, dtypes.float), (dtypes.bfloat16, dtypes.float), (dtypes.int8, dtypes.int32)]
 ]
