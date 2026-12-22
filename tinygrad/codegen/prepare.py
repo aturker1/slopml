@@ -1,6 +1,17 @@
 from dataclasses import replace
 from tinygrad.dtype import AddrSpace, dtypes, to_dtype
-from tinygrad.uop.ops import PatternMatcher, UPat, Ops, UOp, GroupOp, graph_rewrite, rewrite_group, identity_element, resolve_returned_after
+from tinygrad.uop.ops import (
+  PatternMatcher,
+  UPat,
+  Ops,
+  UOp,
+  GroupOp,
+  MatmulInfo,
+  graph_rewrite,
+  rewrite_group,
+  identity_element,
+  resolve_returned_after,
+)
 from tinygrad.uop.movement import mop_cleanup
 from tinygrad.uop.symbolic import symbolic
 from tinygrad.helpers import prod, all_int, DEBUG, SPLIT_REDUCEOP, OPENPILOT_HACKS, FLOAT16, argsort, dedup
@@ -137,7 +148,7 @@ pm_mops = pm_views + PatternMatcher([(UPat(GroupOp.Movement, name="r").f(Ops.IND
 
 
 def split_reduceop(reduce: UOp, x: UOp):
-  if prod(reduce.shape) == 0:
+  if prod(reduce.shape) == 0 or len(reduce.arg) > 2:
     return None
   if not SPLIT_REDUCEOP or not all_int(x.shape) or prod(x.shape[: reduce.arg[1]]) < REDUCEOP_SPLIT_THRESHOLD.value:
     return None
@@ -334,10 +345,34 @@ earliest_rewrites = mop_cleanup + PatternMatcher([
 ])
 
 
+def _tag_reduce(u: UOp, info: MatmulInfo) -> UOp:
+  if u.op is Ops.REDUCE and len(u.arg) == 2:
+    assert u.arg[0] is Ops.ADD
+    return u.replace(arg=(u.arg[0], u.arg[1], info))
+  if u.op in {Ops.CAST, Ops.BITCAST}:
+    return u.replace(src=(_tag_reduce(u.src[0], info),))
+  return u
+
+
+def lower_matmul(mm: UOp, a: UOp, b: UOp):
+  info = mm.arg
+  assert isinstance(info, MatmulInfo)
+  out = (a * b).sum(-1, dtype=info.dtype_arg)
+  out = _tag_reduce(out, info)
+  out = out.cast(info.out_dtype)
+  return out
+
+
+pm_lower_matmul = PatternMatcher([
+  (UPat(Ops.MATMUL, src=(UPat.var("a"), UPat.var("b")), name="mm"), lower_matmul),
+])
+
+
 @rewrite_group(new_ctx=False)
 def prepare_rangeify(sink: UOp) -> UOp:
   # prepare for rangeify
-  tsink = graph_rewrite(forward_call_outputs(sink), multi_pm, name="multi_pm")
+  tsink = graph_rewrite(sink, pm_lower_matmul, bottom_up=True, name="lower matmul")
+  tsink = graph_rewrite(forward_call_outputs(tsink), multi_pm, name="multi_pm")
   tsink = graph_rewrite(tsink, pm_views + pm_inline_calls + pm_disk_copy, name="inline calls")
   if OPENPILOT_HACKS:
     tsink = graph_rewrite(tsink, pm_fold_moved_after, init_ctx=dict, name="fold moved afters")

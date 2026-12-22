@@ -1,7 +1,7 @@
-from tinygrad.uop.ops import PatternMatcher, UPat, GroupOp, Ops, UOp, AxisType, ParamArg, CallInfo, OPAQUE_CALL_BODIES, NativeInfo
+from tinygrad.uop.ops import PatternMatcher, UPat, GroupOp, Ops, UOp, AxisType, ParamArg, CallInfo, OPAQUE_CALL_BODIES, NativeInfo, MatmulInfo
 from tinygrad.uop.uir import render_uir
 from tinygrad.dtype import DType, dtypes, AddrSpace, Invalid, weak_dtype
-from tinygrad.helpers import DEBUG, Context, CHECK_OOB, all_same, is_image_shape, is_disk_device
+from tinygrad.helpers import DEBUG, Context, CHECK_OOB, all_same, is_disk_device
 
 # ***** uop helpers *****
 
@@ -12,7 +12,7 @@ def validate_index(uidx: UOp, gate: UOp | None = None):
     return True
   buf, idx = uidx.src[:2]
   # TODO: check for overflow
-  if idx.is_invalid or is_image_shape(buf._shape):
+  if idx.is_invalid:
     return True
 
   # sz is the number of valid start positions: an INDEX accesses one element, a SHRINK(buf, start, length) accesses length
@@ -161,6 +161,8 @@ spec_shared = PatternMatcher([
   ),
   # WMMA has a <a, b, acc>
   (UPat(Ops.WMMA, src=(UPat(), UPat(), UPat()), name="x"), lambda x: isinstance(x.arg, tuple) and len(x.arg) == 4),
+  # MATMUL has a <a, b> and a MatmulInfo
+  (UPat(Ops.MATMUL, src=(UPat(), UPat()), name="x"), lambda x: isinstance(x.arg, MatmulInfo)),
 ])
 
 
@@ -221,7 +223,7 @@ spec_tensor = (
       UPat(Ops.REDUCE, src=(UPat(),), allow_any_len=True, name="x"),
       lambda x: (
         isinstance(x.arg, tuple)
-        and len(x.arg) == 2
+        and len(x.arg) in (2, 3)
         and x.arg[0] in GroupOp.Reduce
         and isinstance(x.arg[1], int)
         and all(y.dtype in (dtypes.weakint, dtypes.int) for y in x.src[1:])

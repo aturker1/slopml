@@ -2,7 +2,7 @@ from __future__ import annotations
 import itertools
 from dataclasses import replace
 from typing import cast
-from tinygrad.uop.ops import Ops, GroupOp, UOp, KernelInfo, graph_rewrite, AxisType, ssimplify, identity_element, axis_colors
+from tinygrad.uop.ops import Ops, GroupOp, UOp, KernelInfo, MatmulInfo, graph_rewrite, AxisType, ssimplify, identity_element, axis_colors
 from tinygrad.dtype import dtypes
 from tinygrad.helpers import colored, getenv, DEBUG, NOOPT, round_up, prod, get_single_element, ALLOW_TF32, count, Context
 from tinygrad.codegen.opt import Opt, OptOps, KernelOptError, check
@@ -18,6 +18,7 @@ class Scheduler:
     if self.ast.arg is None:
       self.ast = self.ast.replace(arg=KernelInfo())
     self.opt_range = count(start=max([x.axis_id[0] for x in self.ast.backward_slice if x.op is Ops.RANGE], default=0) + 1)
+    self.selected_tc = None
 
   @property
   def applied_opts(self) -> tuple[Opt, ...]:
@@ -205,10 +206,8 @@ class Scheduler:
     if not (reduceops := self.reduceops):
       raise KernelOptError("no reduce ops for TensorCore")
     reduceop = reduceops[0]
-    if reduceop.arg[0] is Ops.ADD:
+    if len(reduceop.arg) > 2 and isinstance(reduceop.arg[2], MatmulInfo):
       mul = reduceop.src[0] if reduceop.src[0].op is not Ops.CAST else reduceop.src[0].src[0]
-      if mul.op is not Ops.MUL:
-        return None
       in0, in1 = mul.src
       for tc in self.ren.tensor_cores if tc_select == -1 else [self.ren.tensor_cores[tc_select]]:
         if self.ren.target.device in ("CUDA", "NV") and tc.dtype_in == dtypes.float and not ALLOW_TF32:
@@ -280,6 +279,7 @@ class Scheduler:
             if len(reduce_ranges):
               tc_uop = UOp(Ops.REDUCE, src=(tc_uop,) + tuple(reduce_ranges), arg=(Ops.ADD, 0))
             self.ast = self.ast.substitute({reduceop: tc_uop})
+          self.selected_tc = tc
           return axes
     return None
 
@@ -291,6 +291,11 @@ class Scheduler:
   @property
   def reduceop(self) -> UOp | None:
     return red[0] if (red := self.reduceops) else None
+
+  @property
+  def matmul(self) -> MatmulInfo | None:
+    red = self.reduceop
+    return red.arg[2] if red is not None and len(red.arg) > 2 and isinstance(red.arg[2], MatmulInfo) else None
 
   @property
   def bufs(self) -> list[UOp]:

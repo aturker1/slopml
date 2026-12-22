@@ -13,6 +13,8 @@ class TensorCore:  # D = A * B + C, A is (M x K), B is (K x N), C and D are (M x
   frag_a: tuple[tuple[str, ...], tuple[str, ...]]
   frag_b: tuple[tuple[str, ...], tuple[str, ...]]
   frag_c: tuple[tuple[str, ...], tuple[str, ...]]
+  allow_k_mismatch: bool = False
+  metal_mpp: bool = False
 
   def axis_coords(self) -> list[str]:
     # tile bit of each tc axis in creation order, n then m then the k unrolls. split j of a dim is bit j
@@ -56,9 +58,9 @@ class TensorCore:  # D = A * B + C, A is (M x K), B is (K x N), C and D are (M x
       assert len(set(f[0] + f[1])) == len(f[0] + f[1]) and set(f[1]) <= own <= set(f[0] + f[1]) <= own | {c for c in coords if c[0] in "mn"}, (
         f"fragment {f} isn't distinct bits covering {dims}"
       )
-    # A and B must relabel k identically
+    # A and B must relabel k identically, unless the backend's cooperative tensor layouts differ
     ka, kb = ([c for c in f[1] + f[0] if c[0] == "k"] for f in (self.frag_a, self.frag_b))
-    assert ka == kb, f"{ka=} vs {kb=}"
+    assert self.allow_k_mismatch or ka == kb, f"{ka=} vs {kb=}"
 
 
 # ***** NVIDIA *****
@@ -273,4 +275,18 @@ metal = [
     (dtypes.bfloat16, dtypes.float),
     (dtypes.bfloat16, dtypes.bfloat16),
   ]
+]
+
+# Metal Performance Primitives matmul2d 16x32x16 cooperative tensor layout.
+metal_mpp = [
+  TensorCore(
+    dtype_in=di,
+    dtype_out=do,
+    frag_a=(("k2", "m0", "m1", "k3", "m2"), ("k0", "k1", "m3")),
+    frag_b=(("n2", "k0", "k1", "n3", "k2"), ("n0", "n1", "k3", "n4")),
+    frag_c=(("n2", "m0", "m1", "n3", "m2"), ("n0", "n1", "m3", "n4")),
+    allow_k_mismatch=True,
+    metal_mpp=True,
+  )
+  for di, do in [(dtypes.float, dtypes.float), (dtypes.bfloat16, dtypes.float)]
 ]

@@ -1,14 +1,14 @@
 from __future__ import annotations
-import functools, itertools, math, string
+import functools, itertools, string
 from typing import TYPE_CHECKING, Any, Callable, Self, Sequence, Literal, get_args
 from tinygrad.mixin.elementwise import ElementwiseMixin
 from tinygrad.mixin.movement import MovementMixin
 from tinygrad.mixin.reduce import ReduceMixin
 from tinygrad.uop import Ops, GroupOp
 from tinygrad.uop.ops import _broadcast_shape, resolve, smax, smin, identity_element, to_max_shape
-from tinygrad.dtype import ConstType, DType, DTypeLike, Invalid, PyConst, dtypes, least_upper_dtype, sum_acc_dtype, to_dtype, commit_int
+from tinygrad.dtype import ConstType, DType, DTypeLike, PyConst, dtypes, least_upper_dtype, sum_acc_dtype, to_dtype, commit_int
 from tinygrad.helpers import all_int, argfix, ceildiv, flatten, flat_to_grouped, fully_flatten, get_shape, make_tuple, merge_dicts, prod
-from tinygrad.helpers import canonicalize_device, resolve_pool_pads, round_up, IMAGE, FLOAT16, WINO
+from tinygrad.helpers import canonicalize_device, resolve_pool_pads, round_up
 
 if TYPE_CHECKING:
   from tinygrad.uop.ops import sint
@@ -447,16 +447,28 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
     print(a.dot(b).numpy())
     ```
     """
-    if IMAGE:
-      return self.image_dot(w, dtype)
     x, dx, dw = self, self.ndim, w.ndim
     if not (dx > 0 and dw > 0):
       raise RuntimeError(f"both tensors need to be at least 1D, got {dx}D and {dw}D")
     if x.shape[-1] != w.shape[axis_w := -min(w.ndim, 2)]:
       raise RuntimeError(f"cannot dot {x.shape} and {w.shape}")
+    from tinygrad.uop.ops import UOp, MatmulInfo
+
     x = x.reshape(*x.shape[0:-1], *[1] * min(dx - 1, dw - 1, 1), x.shape[-1])
     w = w.reshape(*w.shape[0:-2], *[1] * min(dx - 1, dw - 1, 1), *w.shape[axis_w:]).transpose(-1, axis_w)
-    return (x * w).sum(-1, dtype=dtype).cast(least_upper_dtype(x.dtype, w.dtype) if dtype is None else dtype)
+    prod_shape = _broadcast_shape(x.shape, w.shape)
+    out_shape = prod_shape[:-1]
+    dtype_arg = None if dtype is None else to_dtype(dtype)
+    out_dtype = least_upper_dtype(x.dtype, w.dtype) if dtype_arg is None else dtype_arg
+    info = MatmulInfo(
+      m=out_shape[-2] if len(out_shape) >= 2 else None,
+      n=out_shape[-1] if out_shape else None,
+      k=prod_shape[-1] if prod_shape else None,
+      out_shape=out_shape,
+      dtype_arg=dtype_arg,
+      out_dtype=out_dtype,
+    )
+    return self._wrap_uop(UOp.matmul(x._uop, w._uop, info))
 
   def matmul(self, x: Self, reverse=False, dtype: DTypeLike | None = None) -> Self:
     """
@@ -1509,276 +1521,6 @@ class OpMixin(ElementwiseMixin, ReduceMixin):
       output_size = output_size[-len(spatial_shape) :]
     ret = (indices.reshape(bs, c, 1, -1)._one_hot_along_dim(prod(output_size), 2).where(self.reshape(bs, c, 1, -1), 0)).sum(3)
     return ret.reshape(bs, c, *output_size)
-
-  # winograd conv 3 kernel f(4x4,3x3) see: http://arxiv.org/abs/1509.09308
-  def _apply_winograd_matrix(self, mat, dims: int) -> Self:
-    # apply mat along each of the first `dims` axes: the separable transform kron(mat, ..., mat) @ self
-    # column k of mat is a stacked-CONST vector that folds into the arithmetic, so no constant is materialized
-    ret = self
-    for dim in range(dims):
-      ret = ret.transpose(0, dim)
-      ret = sum(
-        self.const(tuple(float(m[k]) for m in mat), ret.dtype).reshape((len(mat),) + (1,) * (ret.ndim - 1)) * ret[k] for k in range(len(mat[0]))
-      )
-      assert not isinstance(ret, int), "sum over empty winograd matrix"
-      ret = ret.transpose(0, dim)
-    return ret
-
-  # TODO: winograd can be a rewrite rule like split_reduceop
-  def _conv2d_winograd(self, weight: Self, bias: Self | None, groups: int, padding: int | Sequence[int], dtype: DTypeLike | None) -> Self:
-    (bs, cin_), (cout, cin), HW = self.shape[:2], weight.shape[:2], weight.shape[2:]
-    padding_ = resolve_pool_pads(padding, len(HW))
-    assert groups * cin == cin_ and len(self.shape) == len(weight.shape), (
-      f"Input Tensor shape {self.shape} does not match the shape of the weights {weight.shape}. ({groups * cin} vs. {cin_})"
-    )
-    rcout, oyx = cout // groups, self.pad(padding_)._pool(HW, 1, 1).shape[2 : -len(HW)]
-    HWI, HWO = (6,) * len(HW), (4,) * len(HW)  # F(4x4,3x3) winograd tiles
-    winograd_G = [[1 / 4, 0, 0], [-1 / 6, -1 / 6, -1 / 6], [-1 / 6, 1 / 6, -1 / 6], [1 / 24, 1 / 12, 1 / 6], [1 / 24, -1 / 12, 1 / 6], [0, 0, 1]]
-    winograd_Bt = [[4, 0, -5, 0, 1, 0], [0, -4, -4, 1, 1, 0], [0, 4, -4, -1, 1, 0], [0, -2, -1, 2, 1, 0], [0, 2, -1, -2, 1, 0], [0, 4, 0, -5, 0, 1]]
-    winograd_At = [
-      [1, 1, 1, 1, 1, 0],
-      [0, 1, -1, 2, -2, 0],
-      [0, 1, 1, 4, 4, 0],
-      [0, 1, -1, 8, -8, 1],
-    ]  # applying At in pre-order doubles compile time
-
-    # TODO: stride == dilation
-    # use padding to round up to 4x4 output tiles
-    # (bs, cin_, tyx, HWI)
-    pads = [(pB, pA + (-(s + pB + pA - 2) % 4)) for (pB, pA), s in zip(flat_to_grouped(padding_), self.shape[-len(HW) :])]
-    d = self.pad(flatten(reversed(pads)))._pool(HWI, HWO)
-    # move HW to the front: # (HWI, bs, cin_, tyx)
-    d = d.permute(*range(len(d.shape) - len(HW), len(d.shape)), *range(len(d.shape) - len(HW))).contiguous()
-    tyx = d.shape[-len(HWI) :]  # dim of tiling
-
-    g = weight.permute(*range(len(weight.shape) - len(HW), len(weight.shape)), *range(len(weight.shape) - len(HW)))  # move HW to the front
-
-    # compute 6x6 winograd tiles: GgGt, BtdB. contiguous so the transforms are materialized once
-    # (HWI, groups * rcout, cin) -> (HWI, bs=1, groups, rcout, cin, tyx=(1,1))
-    gfactors = g._apply_winograd_matrix(winograd_G, len(HW)).contiguous().reshape(*HWI, 1, groups, rcout, cin, *([1] * len(tyx)))
-    # (HWI, bs, cin_, tyx) -> (HWI, bs, groups, 1 ,cin, *tyx)
-    dfactors = d._apply_winograd_matrix(winograd_Bt, len(HW)).contiguous().reshape(*HWI, bs, groups, 1, cin, *tyx)
-
-    # matmul; sum across cin: (HWI, bs, groups, rcout, *tyx); then HWI -> HWO: (HWO, bs, groups, rcout, *tyx)
-    ret = (gfactors * dfactors).sum(axis=-1 - len(HW), dtype=dtype)._apply_winograd_matrix(winograd_At, len(HW))
-
-    # interleave tyx and HWO: (bs, groups, rcout, oy, HO, ox, WO)
-    ret = ret.permute([*range(len(HW), len(ret.shape) - len(HW)), *[i + o for i in range(len(HW)) for o in [len(ret.shape) - len(HW), 0]]])
-    # merge groups and rcout, tyx and HWO: (bs, groups, cout, *yx), shrink to final
-    ret = ret.reshape(bs, cout, *[c * HWO[i] for i, c in enumerate(tyx)]).shrink_to(bs, cout, *oyx)
-
-    return (ret if bias is None else ret.add(bias.reshape(1, -1, *[1 for _ in range(len(HW))]))).contiguous()
-
-  # *** image function replacements (used when IMAGE is set) ***
-
-  def image_dot(self, w: Self, dtype: DTypeLike | None = None) -> Self:
-    # NOTE: we use a 1x1 conv2d to do the matmul. mxk @ kxn = (1,k,m,1).conv2d(n,k,1,1)
-    if not (self.ndim > 0 and w.ndim > 0):
-      raise RuntimeError(f"both tensors need to be at least 1D, got {self.ndim=}, {w.ndim=}")
-    if self.shape[-1] != w.shape[-min(w.ndim, 2)]:
-      raise RuntimeError(f"cannot image_dot {self.shape} and {w.shape}")
-
-    bs, groups, cin, cout = prod(self.shape[0:-2]), prod(w.shape[0:-2]), w.shape[-2], w.shape[-1]
-    out_shape_t = self.shape[0:-2] + (cout, -1) if len(self.shape) > 1 else (cout,)
-
-    # NOTE: with NHWC we can remove the transposes
-    # bs x groups*cin x H x W
-    cx = self.transpose(self.ndim - 1, self.ndim - 2).reshape(bs // groups, groups * cin, -1, 1)
-    # groups*cout x cin x H, W
-    cw = w.transpose(w.ndim - 1, w.ndim - 2).reshape(groups * cout, cin, 1, 1)
-    return cx.image_conv2d(cw, groups=groups, dtype=dtype).reshape(out_shape_t).transpose(self.ndim - 1, self.ndim - 2)
-
-  def image_conv2d(self, weight: Self, bias: Self | None = None, groups=1, stride=1, dilation=1, padding=0, dtype=None) -> Self:
-    assert dtype is None or to_dtype(dtype) == dtypes.float32, "image math is done in float32"
-    dtsz = 2 if FLOAT16 else 4
-
-    (bs, _, _, _), (cout, cin, H, W) = self.shape, weight.shape
-    assert isinstance(cin, int) and isinstance(cout, int)
-    x, w = self, weight.reshape(groups, (rcout := cout // groups), cin, H, W)
-
-    padding_neg, padding_pos = [min(0, p) for p in resolve_pool_pads(padding, 2)], [max(0, p) for p in resolve_pool_pads(padding, 2)]
-    x = x.pad(padding_neg)
-    iy, ix = x.shape[2:]
-
-    # hack for non multiples of 4 on cin
-    if cin % 4 != 0 and not (cin == 1 and groups % 4 == 0):
-      new_cin = round_up(cin, 4)
-      w = w.pad_to(None, None, new_cin, None, None)
-      x = x.reshape(bs, groups, cin, iy, ix)
-      x = x.pad_to(None, None, new_cin, None, None).reshape(bs, groups * new_cin, iy, ix)
-      cin = new_cin
-
-    # hack for non multiples of 4 on rcout
-    added_output_channels = 0
-    if rcout % 4 != 0 and not (rcout == 1 and groups % 4 == 0):
-      added_output_channels = 4 - (rcout % 4)
-      rcout += added_output_channels
-      cout = groups * rcout
-      w = w.pad_to(None, rcout, None, None, None)
-
-    # packed (note: flipping bs and iy would make the auto-padding work)
-    x = x.permute(0, 2, 3, 1)
-    cin_last = iy == 1 and ix == 1
-    if cin == 1:
-      w = w.reshape(cout // 4, 4, H, W).permute(0, 2, 3, 1)
-    elif cin_last:
-      w = w.reshape(cout // 4, 4, cin // 4, 4, H, W).permute(0, 4, 2, 5, 1, 3)
-    else:
-      w = w.reshape(cout // 4, 4, cin // 4, 4, H, W).permute(0, 4, 2, 5, 3, 1)
-
-    def is_pow2(v):
-      return v > 0 and v & (v - 1) == 0
-
-    # pad dimension i to amt with invalids
-    def ipad(t, i, amt):
-      return t.pad(tuple(None if d != i else (0, amt - s) for d, s in enumerate(t.shape)), value=Invalid) if amt != t.shape[i] else t
-
-    # align a dimension, use at to specify the dimension to pad in, defaults to first
-    def pad_align(t, dim, at=None, force=False):
-      # align to 64 pixels when height is real, otherwise 64 bytes is sufficient
-      align = (64 // dtsz) if prod(t.shape[:dim]) == 1 or prod(t.shape) < 16384 * 4 else 256
-      return ipad(t, at := at or dim, round_up(t.shape[at] + int(force), align // math.gcd(prod(t.shape[dim:]) // t.shape[at], align)))
-
-    # bank conflicts
-    bank_conflict = cin >= 8 and is_pow2(cin // 4)
-    if bank_conflict:
-      x, w = pad_align(x.reshape(bs, iy, ix, groups, cin // 4, 4), 2, at=4, force=True), pad_align(w, 1, at=2, force=True)
-    else:
-      x, w = pad_align(x, 2), pad_align(w, 1)
-
-    # contiguous creates the image
-    if FLOAT16:
-      x, w = x.cast(dtypes.half).contiguous().cast(dtypes.float), w.cast(dtypes.half).contiguous().cast(dtypes.float)
-    else:
-      x, w = x.contiguous(), w.contiguous()
-
-    # undo alignment hacks
-    if bank_conflict:
-      x, w = x[:, :, :, :, : cin // 4, :], w[:, :, : cin // 4, ...]
-    else:
-      x, w = x[:, :, :ix, :], w[:, :H, ...]
-
-    # expand out
-    rcin_hi, rcin_lo = (cin // 4, 4) if cin >= 4 else (1, 1)
-    group_shape, rcout_expand = (groups // 4, 4) if cin == 1 else (groups, 1), (rcout // 4, 4) if rcout >= 4 else (1, 1)
-    x = x.reshape(bs, iy, -1, groups, rcin_hi, rcin_lo)
-    if cin_last:
-      w = w.reshape(cout // 4, H, rcin_hi, W, 4, rcin_lo)
-    else:
-      w = w.reshape(cout // 4, H, rcin_hi, W, rcin_lo, 4).permute(0, 1, 2, 3, 5, 4)
-
-    # prepare input
-    x = x.permute(0, 3, 4, 5, 1, 2).pad(padding_pos)._pool((H, W), stride, dilation)  # -> (bs, groups, rcin_hi, rcin_lo, oy, ox, H, W)
-    x = x.permute(0, 4, 5, 1, 2, 3, 6, 7).reshape(bs, (oy := x.shape[4]), (ox := x.shape[5]), *group_shape, 1, 1, rcin_hi, rcin_lo, H, W)
-
-    # prepare weights
-    w = w.permute(0, 4, 2, 5, 1, 3).reshape((1, 1, 1, *group_shape, *rcout_expand, rcin_hi, rcin_lo, H, W))
-
-    # the conv!
-    ret = (x * w).sum((-4, -3, -2, -1))
-
-    ret = ret.reshape(bs, oy, ox, groups, rcout)
-    # undo hack for non multiples of 4 on C.rcout
-    if added_output_channels:
-      ret = ret[:, :, :, :, :-added_output_channels]
-    # NCHW output
-    ret = ret.reshape(bs, oy, ox, groups * (rcout - added_output_channels)).permute(0, 3, 1, 2)
-    return ret if bias is None else ret.add(bias.reshape(1, -1, 1, 1))
-
-  def conv2d(
-    self, weight: Self, bias: Self | None = None, groups=1, stride=1, dilation=1, padding: int | Sequence[int] = 0, dtype: DTypeLike | None = None
-  ) -> Self:
-    """
-    Applies a convolution over a tensor with a given `weight` and optional `bias`.
-
-    This function supports three different types of `padding`
-
-    1. `int` (single value):
-      Applies the same padding value uniformly to all spatial dimensions.
-
-    2. `tuple[int, ...]` (length = number of spatial dimensions):
-      Specifies a distinct padding value for each spatial dimension in the form `(padding_height, padding_width, ...)`.
-
-    3. `tuple[int, ...]` (length = 2 * number of spatial dimensions):
-      Specifies explicit padding for each side of each spatial dimension in the form
-      `(padding_left, padding_right, padding_top, padding_bottom, ...)`.
-
-    NOTE: unlike PyTorch, this implementation is not limited to only 2d convolutions and instead works for any number of dimensions.
-
-    See: https://pytorch.org/docs/stable/generated/torch.nn.Conv2d.html
-
-    ```python exec="true" source="above" session="tensor" result="python"
-    t = Tensor.arange(9).reshape(1, 1, 3, 3)
-    w = Tensor.ones(1, 1, 2, 2)
-    print(t.conv2d(w).numpy())
-    ```
-    """
-    if IMAGE:
-      return self.image_conv2d(weight, bias, groups, stride, dilation, padding, dtype)
-    if WINO and all(x == 3 for x in weight.shape[2:]) and stride == dilation == 1:
-      return self._conv2d_winograd(weight, bias, groups, padding, dtype)
-    (bs, cin_), (cout, cin), HW = self.shape[:2], weight.shape[:2], weight.shape[2:]
-    padding_ = resolve_pool_pads(padding, len(HW))
-    assert groups * cin == cin_ and len(self.shape) == len(weight.shape), (
-      f"Input Tensor shape {self.shape} does not match the shape of the weights {weight.shape}. ({groups * cin} vs. {cin_})"
-    )
-    # conv2d is a pooling op (with padding, possibly negative — pad handles the shrink)
-    x = self.pad(padding_)._pool(HW, stride, dilation)
-    rcout, oyx = cout // groups, x.shape[2 : -len(HW)]
-    x = (
-      x
-      .reshape(bs, groups, cin, 1, *oyx, *HW)
-      .expand(bs, groups, cin, rcout, *oyx, *HW)
-      .permute(0, 1, 3, *[4 + i for i in range(len(oyx))], 2, *[4 + len(oyx) + i for i in range(len(HW))])
-    )
-    # conv! broadcasted to (bs, groups, rcout, *oyx, cin, *HW)
-    ret = (
-      (x * weight.reshape(1, groups, rcout, *[1] * len(oyx), cin, *HW))
-      .sum([-1 - i for i in range(1 + len(oyx))], keepdim=True, dtype=dtype)
-      .reshape(bs, cout, *oyx)
-    )
-    return ret if bias is None else ret.add(bias.reshape(1, -1, *[1] * len(HW)))
-
-  def conv_transpose2d(self, weight: Self, bias: Self | None = None, groups=1, stride=1, dilation=1, padding=0, output_padding=0) -> Self:
-    """
-    Applies a transposed convolution over a tensor with a given `weight` and optional `bias`.
-
-    This function supports three different types of `padding`
-
-    1. `int` (single value):
-      Applies the same padding value uniformly to all spatial dimensions.
-
-    2. `tuple[int, ...]` (length = number of spatial dimensions):
-      Specifies a distinct padding value for each spatial dimension in the form `(padding_height, padding_width, ...)`.
-
-    3. `tuple[int, ...]` (length = 2 * number of spatial dimensions):
-      Specifies explicit padding for each side of each spatial dimension in the form
-      `(padding_left, padding_right, padding_top, padding_bottom, ...)`.
-
-    NOTE: unlike PyTorch, this implementation is not limited to only 2d transposed convolutions and instead works for any number of dimensions.
-
-    See: https://pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d.html
-
-    ```python exec="true" source="above" session="tensor" result="python"
-    t = Tensor.arange(9).reshape(1, 1, 3, 3)
-    w = Tensor.ones(1, 1, 2, 2)
-    print(t.conv_transpose2d(w).numpy())
-    ```
-    """
-    x, w = self, weight.unflatten(0, (groups, -1)).transpose(1, 2).flip(*range(3, len(weight.shape) + 1))
-    HW = weight.shape[2:]
-    padding = flat_to_grouped(resolve_pool_pads(padding, len(HW)))
-    stride, dilation, output_padding = [make_tuple(x, len(HW)) for x in (stride, dilation, output_padding)]
-    if any(s > 1 for s in stride):
-      # handle strides: (k) -> reshape -> (k,1) -> pad -> (k,s) -> reshape -> (k*s) -> shrink (k-(s-1))
-      x = x.reshape(None, None, *flatten((k, 1) for k in x.shape[2:]))
-      x = x.pad((None, None, *flatten((None, (0, s - 1)) for s in stride)))
-      x = x.reshape(None, None, *[k * s for k, s in zip(x.shape[2::2], stride)])
-      x = x.shrink_to(None, None, *[k - (s - 1) for k, s in zip(x.shape[2:], stride)])
-    padding = flatten(
-      (((k - 1) * d - pB, (k - 1) * d - pA + op) for k, d, (pB, pA), op in reversed(list(zip(HW, dilation, padding, output_padding))))
-    )
-    return x.conv2d(w.flatten(end_dim=1), groups=groups, bias=bias, dilation=dilation, padding=padding)
 
   def rmsnorm(self, axis: int | tuple[int, ...] = -1, eps: float = 1e-6) -> Self:
     """

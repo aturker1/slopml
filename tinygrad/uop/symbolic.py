@@ -3,7 +3,7 @@ import math
 from collections import defaultdict
 from tinygrad.uop.ops import Ops, PatternMatcher, UPat, UOp, GroupOp, BottomUpGate, exec_alu, promo_dtype, identity_element
 from tinygrad.dtype import PyConst, ConstFloat, dtypes, can_lossless_cast, Invalid, bitcast, truncate
-from tinygrad.helpers import partition, all_same, prod, flatten, IMAGE, dedup, ceildiv
+from tinygrad.helpers import partition, all_same, prod, flatten, dedup, ceildiv
 from tinygrad.uop.divandmod import div_and_mod_symbolic
 from tinygrad.uop.movement import mop_cleanup
 from tinygrad.uop.weak import pm_uncast_const
@@ -108,7 +108,7 @@ def const_arg(u: UOp):
 def lift_reduce_gate(red: UOp, cond: UOp, x: UOp, i: UOp) -> UOp | None:
   # a REDUCE moves inside the gate clauses without its ranges: they invalidate every lane at once, so that gate lifts out
   # the clauses with its ranges invalidate single lanes, an Invalid lane is the reduce's identity
-  op, horizontal = red.arg
+  op, horizontal = red.arg[:2]
   if horizontal != 0:
     return None
   keep, lift = partition(cond.split_uop(Ops.AND), lambda c: any(rr in c.ranges for r in red.src[1:] for rr in r.ranges))
@@ -632,9 +632,6 @@ pm_move_where_on_load = PatternMatcher([
 def gated_given_valid(cond: UOp, x: UOp, i: UOp) -> UOp | None:
   # pure index math only: a LOAD in x executes even where cond is false, so its INDEX valid must survive the assumption
   if x.dtype is not dtypes.weakint or x.op_in_backward_slice_with_self(Ops.INDEX):
-    return None
-  # Skip if x contains DIV/MOD AND IMAGE mode is enabled -> image index e.g. openpilot
-  if IMAGE.value > 0 and x.op_in_backward_slice_with_self(Ops.TRUNCDIV, Ops.TRUNCMOD, Ops.DIV, Ops.MOD):
     return None
   return cond.where(uop_given_valid(cond, x, try_simplex=False), i)
 

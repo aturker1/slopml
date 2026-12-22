@@ -77,7 +77,7 @@ pm_push_ranges = PatternMatcher([
   ),
   (
     UPat.var("x").reduce(name="r", allow_any_len=True).index(name="ind", allow_any_len=True),
-    lambda ind, r, x: x.index(*(rr := r.src[1:])[: r.arg[1]], *ind.src[1:]).reduce(*rr, arg=(r.arg[0], 0)),
+    lambda ind, r, x: x.index(*(rr := r.src[1:])[: r.arg[1]], *ind.src[1:]).reduce(*rr, arg=(r.arg[0], 0, *r.arg[2:])),
   ),
   (
     UPat(GroupOp.Movement, name="m", src=(UPat.var("x"),), allow_any_len=True).index(name="ind", allow_any_len=True),

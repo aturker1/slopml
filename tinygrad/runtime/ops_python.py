@@ -6,7 +6,7 @@ from typing import Any, TYPE_CHECKING
 import pickle, base64, itertools, time, sys, ctypes
 from dataclasses import replace
 from tinygrad.dtype import bitcast, DType, dtypes, AddrSpace, truncate, storage_fmt_for_dtype, to_storage_scalar, from_storage_scalar
-from tinygrad.helpers import all_same, getenv, Target, IMAGE, is_image_shape, to_mv, mv_address
+from tinygrad.helpers import all_same, getenv, Target, to_mv, mv_address
 from tinygrad.device import HostAllocator, Compiled, Program
 from tinygrad.renderer import tc, Renderer, Compiler, TinyELF
 from tinygrad.uop.ops import exec_alu, python_alu, Ops, UOp, GroupOp
@@ -144,12 +144,6 @@ class PythonProgram(Program["PythonDevice"]):
           ret: list = []
           if u.src[0].addrspace == AddrSpace.ALU:
             ret = [src_values[0][i][t] for t, i in enumerate(src_values[1])]
-          elif is_image_shape(u.src[0]._shape):
-            for m, oy, ox in zip(*src_values):
-              if ox < 0 or ox >= u.src[0]._shape[1] or oy < 0 or oy >= u.src[0]._shape[0]:
-                ret.append((m, None))
-              else:
-                ret.append((m, ox * 4 + oy * u.src[0]._shape[1] * 4))
           else:
             scale = v.dtype.itemsize // v.src[0].dtype.itemsize if (v := u.src[0].without_after).op is Ops.BITCAST else 1
             for m, o in zip(src_values[0], src_values[1]):
@@ -226,8 +220,6 @@ class PythonRenderer(Renderer):
     elif target.arch.startswith("sm"):
       self.target = replace(target, device="CUDA")
       self.tensor_cores = tc.get_cuda(target.arch)
-    elif IMAGE and not target.arch:
-      self.target = replace(target, arch="IMAGE_PITCH_ALIGNMENT=1")
     else:
       self.target = target
 

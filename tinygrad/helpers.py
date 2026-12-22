@@ -59,10 +59,6 @@ def get_shape(x) -> tuple[int, ...]:
   return (len(subs),) + (subs[0] if subs else ())
 
 
-def is_image_shape(shape):
-  return shape is not None and len(shape) == 3 and shape[-1] == 4
-
-
 def all_int(t: Sequence[Any]) -> TypeGuard[tuple[int, ...]]:
   return all(isinstance(s, int) for s in t)
 
@@ -472,9 +468,9 @@ class _DEV(ContextVar):
 
 
 DEV, DEBUG, BEAM, NOOPT = _DEV("DEV", ""), ContextVar("DEBUG", 0), ContextVar("BEAM", 0), ContextVar("NOOPT", 0)
-IMAGE, FLOAT16, OPENPILOT_HACKS = ContextVar("IMAGE", 0), ContextVar("FLOAT16", 0), ContextVar("OPENPILOT_HACKS", 0)
+FLOAT16, OPENPILOT_HACKS = ContextVar("FLOAT16", 0), ContextVar("OPENPILOT_HACKS", 0)
 JIT = ContextVar("JIT", 1)
-WINO, CAPTURING, NO_COLOR = ContextVar("WINO", 0), ContextVar("CAPTURING", 1), ContextVar("NO_COLOR", 0)
+CAPTURING, NO_COLOR = ContextVar("CAPTURING", 1), ContextVar("NO_COLOR", 0)
 USE_TC, TC_SELECT, TC_OPT, TC_MIN_GLOBALS = ContextVar("TC", 1), ContextVar("TC_SELECT", -1), ContextVar("TC_OPT", 0), ContextVar("TC_MIN_GLOBALS", 0)
 TRANSCENDENTAL = ContextVar("TRANSCENDENTAL", 1)
 SPLIT_REDUCEOP, NO_MEMORY_PLANNER, LRU = ContextVar("SPLIT_REDUCEOP", 1), ContextVar("NO_MEMORY_PLANNER", 0), ContextVar("LRU", 1)

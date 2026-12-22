@@ -1,32 +1,31 @@
 import itertools
 from tinygrad.codegen.opt import Opt, OptOps, KernelOptError
-from tinygrad.helpers import getenv, DEBUG, prod, TC_OPT, TC_SELECT, TC_MIN_GLOBALS, USE_TC, IMAGE
+from tinygrad.dtype import dtypes
+from tinygrad.helpers import DEBUG, prod, TC_OPT, TC_SELECT, TC_MIN_GLOBALS, USE_TC
 from tinygrad.uop.ops import Ops, UOp, resolve, AxisType
-from tinygrad.codegen.late.coalesce import image_valid_dims
 from tinygrad.codegen.opt.postrange import Scheduler
 
 
 def hand_coded_optimizations(k: Scheduler) -> Scheduler:
   # first try the tensor cores
-  """Attempts to apply a tensor core optimization to the kernel. If one exists and applies properly, return true, otherwise return false.
-  Tensor cores are optimized instructions that matrix multiply-accumulate across a wave of threads: D(M, N) = A(M, K) * B(K, N) + C(M, N).
+  """Tensor cores are optimized instructions that matrix multiply-accumulate across a wave of threads: D(M, N) = A(M, K) * B(K, N) + C(M, N).
 
   ContextVars:
   USE_TC -- controls how tensor cores are applied (default 1)
-    0: will disable any tensor core matching
-    1: enable tensor cores
-    2: apply tensor core shape but don't use UOp.WMMA
+    0: disables tensor cores
+    1: enables tensor cores
+    2: uses the tensor core shape but doesn't use UOp.WMMA
   TC_SELECT -- specifies which tensor core(s) to use for optimization (default -1)
-    -1: iterates through all available tensor cores in order and uses the first one that matches the requirements (dims and dtypes)
+    -1: iterates through all available tensor cores in order and uses the first one that fits the requirements (dims and dtypes)
     [0-N]: uses only the n'th tensor core available; useful for search
-  TC_OPT -- controls which kinds of kernels may be eligible for tensor cores application (default 2 during BEAM, 0 otherwise)
-    0: applies to only kernels with a single reduce axis and direct Ops.LOAD into Ops.MUL
-    1: allows kernels with multiple reduce axes and also multiplication of Ops.CAST'd buffers
-    2: allows kernels with M, N, K axes that are not multiples of the tensor core dimensions by applying padding those axes as needed
+  TC_OPT -- controls whether MATMUL kernels may pad M, N, and K to whole tensor-core tiles
+    0: only exact tensor-core shapes
+    1: only exact tensor-core shapes
+    2: pad M, N, and K to tensor-core dimensions when needed
   TC_MIN_GLOBALS -- do not upcast N when it would drop the specified global count
   """
-  # NOTE: unless TC_OPT is > 0, we only trigger tensor cores if there's only one reduce axis
-  if USE_TC > 0 and (len(k.axes_of(reduce=True)) == 1 or (TC_OPT.value >= 1)):
+  # Tensor cores are only considered for kernels lowered from the MATMUL primitive.
+  if USE_TC > 0 and k.matmul is not None and (len(k.axes_of(reduce=True)) == 1 or (TC_OPT.value >= 1)):
     for axis in range(3):
       tk = k.copy()
       # check TC first and apply hand-coded opts if successful
@@ -37,6 +36,19 @@ def hand_coded_optimizations(k: Scheduler) -> Scheduler:
 
       def split(idx, size, atype):
         rngs[idx] = tk.apply_opt(Opt(OptOps.SPLIT, tk.rngs.index(rngs[idx]), (size, atype)))[0]
+
+      if tk.selected_tc is not None and tk.selected_tc.dims == (32, 16, 16):
+        mu, nu, ml, nl = (4, 1, 2, 4) if tk.selected_tc.dtype_in == dtypes.bfloat16 else (2, 2, 4, 2)
+
+        def split_if(idx, size, atype):
+          if size > 1 and rngs[idx].src[0].divides(size) is not None:
+            split(idx, size, atype)
+
+        split_if(1, mu, AxisType.UPCAST)
+        split_if(0, nu, AxisType.UPCAST)
+        split_if(1, ml, AxisType.LOCAL)
+        split_if(0, nl, AxisType.LOCAL)
+        return tk
 
       if TC_MIN_GLOBALS:  # attempt to upcast M, local N, upcast N, skipping upcast N if we'd end up with too few globals
         if (size := next(filter(lambda sz: rngs[1].src[0].divides(sz) is not None, [5, 4, 3, 2]), None)) is not None:
@@ -58,53 +70,6 @@ def hand_coded_optimizations(k: Scheduler) -> Scheduler:
   # make a copy so it does not mutate the input
   k = k.copy()
 
-  # upcast float4 images, this must be early so we don't accidentally add locals before the upcast
-  if IMAGE:
-    for buf_index, buf in enumerate(k.bufs):
-      if image_valid_dims(buf.src[0].dtype, buf.src[0].max_numel(), k.ren.target.arch):
-        idx = k.bufs[buf_index].src[1]
-        # IMAGE upcasts require one validity shared by all four unit-stride lanes so memory_coalescing can combine them into one vector read.
-        unit_stride_axes_mul_4 = [
-          k.rngs.index(c)
-          for c in idx.get_idx().split_uop(Ops.ADD)
-          if c.op is Ops.RANGE and (c.vmax + 1) % 4 == 0 and c not in idx.get_valid().backward_slice
-        ]
-        if unit_stride_axes_mul_4 and (axis := unit_stride_axes_mul_4[0]) in k.upcastable_dims(reduce=None):
-          k.apply_opt(Opt(OptOps.SPLIT, axis, (4, AxisType.UPCAST)))
-
-  # should use matvec - TODO: adjust/tune based on the wide vs tall/large vs small mat
-  MV_BLOCKSIZE, MV_THREADS_PER_ROW, MV_ROWS_PER_THREAD = getenv("MV_BLOCKSIZE", 4), getenv("MV_THREADS_PER_ROW", 8), getenv("MV_ROWS_PER_THREAD", 4)
-  if (
-    k.ren.has_local
-    and getenv("MV", 1) != 0
-    and (MV_BLOCKSIZE > 1 or MV_THREADS_PER_ROW > 1 or MV_ROWS_PER_THREAD > 1)
-    and k.reduceop is not None
-    and k.reduceop.arg[0] is Ops.ADD
-    and len(k.full_shape) >= 2
-    and k.ren.has_shared
-    and (mulop := k.reduceop.src[0]).op is Ops.MUL
-    and mulop.src[0].op is Ops.INDEX
-    and mulop.src[1].op is Ops.INDEX
-  ):
-    idx0, idx1 = mulop.src[0].src[1].get_idx(), mulop.src[1].src[1].get_idx()
-    if reduce_axes := k.axes_of(AxisType.WEAK, reduce=True):
-      first_reduce_rng = k.rngs[reduce_axes[0]]
-      if any(u is first_reduce_rng for u in idx0.split_uop(Ops.ADD)) and all(r in idx1.ranges for r in idx0.ranges):
-        for global_idx in k.axes_of(AxisType.GLOBAL):
-          if first_reduce_rng.src[0].divides(MV_THREADS_PER_ROW) is not None and k.full_shape[global_idx] % (MV_BLOCKSIZE * MV_ROWS_PER_THREAD) == 0:
-            if DEBUG >= 3:
-              print(f"MATVEC: {k.full_shape=} {first_reduce_rng.render()} {MV_BLOCKSIZE=} {MV_THREADS_PER_ROW=} {MV_ROWS_PER_THREAD=}")
-            try:
-              if MV_THREADS_PER_ROW > 1:
-                k.apply_opt(Opt(OptOps.SPLIT, reduce_axes[0], (MV_THREADS_PER_ROW, AxisType.LOCAL)))
-            except KernelOptError:
-              pass
-            if MV_BLOCKSIZE > 1:
-              k.apply_opt(Opt(OptOps.SPLIT, global_idx, (MV_BLOCKSIZE, AxisType.LOCAL)))
-            if MV_ROWS_PER_THREAD > 1:
-              k.apply_opt(Opt(OptOps.SPLIT, global_idx, (MV_ROWS_PER_THREAD, AxisType.UPCAST)))
-            return k
-
   # are we grouping? (requires local shape support)
   if resolve(prod(k.full_shape[i] for i in k.upcastable_dims()) <= (240 if k.ren.target.device == "QCOM" else 2048), False):
     for axis in k.axes_of(AxisType.WEAK, reduce=True)[:3]:
@@ -123,18 +88,10 @@ def hand_coded_optimizations(k: Scheduler) -> Scheduler:
   # if there are small dims with lots of valid masks, upcast them (they might be from Tensor.stack)
   to_upcast: list[int] = []
   where_gate_rngs = {r for u in k.ast.backward_slice if u.op is Ops.WHERE for r in u.src[0].ranges}
-  # upcast leading axes first (hack-ish for winograd; we actually want to upcast masked axes with low stride first)
   for axis in k.upcastable_dims():
-    # for Schedule, we check if the range is used in INDEX gates or WHERE gates
+    # for Schedule, we check if the range is used in WHERE gates
     is_masked = k.rngs[axis] in where_gate_rngs
     if k.full_shape[axis] <= 7 and is_masked and prod(k.full_shape[j] for j in to_upcast) * k.full_shape[axis] <= 7 * 7:
-      # upcasting a masked global axis moves that range out of the launch grid into each work-item
-      # under IMAGE, skip the upcast unless enough global work-items remain after it to hide memory latency
-      if IMAGE and k.axis_types[axis] is AxisType.GLOBAL:
-        global_upcast = prod(k.full_shape[i] for i in to_upcast if k.axis_types[i] is AxisType.GLOBAL) * k.full_shape[axis]
-        global_items_after = prod(k.full_shape[i] for i in k.axes_of(AxisType.GLOBAL)) // global_upcast
-        if resolve(global_items_after < getenv("OCCUPANCY_FLOOR", 4096), False):
-          continue
       if DEBUG >= 4:
         print(f"upcasting masked axis : {axis}")
       to_upcast.append(axis)

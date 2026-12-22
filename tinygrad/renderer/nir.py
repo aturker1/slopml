@@ -1,12 +1,12 @@
 from typing import Callable, Any
 from tinygrad.dtype import AddrSpace, DType, dtypes, truncate
-from tinygrad.helpers import DEBUG, OSX, unwrap, fromimport, Target, is_image_shape, round_up
+from tinygrad.helpers import DEBUG, OSX, unwrap, fromimport, Target, round_up
 from tinygrad.renderer import Renderer
 from tinygrad.renderer.cstyle import CUDARenderer
 from tinygrad.uop.ops import GroupOp, Ops, UOp, PatternMatcher, UPat, range_str
 from tinygrad.runtime.autogen import mesa, libc
 from tinygrad.runtime.support.c import POINTER
-import base64, ctypes, struct, functools, inspect, itertools
+import base64, ctypes, struct, functools, inspect
 
 
 def g(s: str):
@@ -216,20 +216,11 @@ class NIRRenderer(Renderer):
     # OpConvertFToU is undefined if Result Type is not wide enough, cast through int32
     # ref: https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html#OpConvertFToU
     (UPat(Ops.CAST, (dtypes.uchar, dtypes.ushort), src=(UPat.var("x", dtypes.floats),), name="c"), lambda x, c: x.cast(dtypes.int32).cast(c.dtype)),
-    # load/store use pointer arithmetic, and the cast does nothing. NOTE: this doesn't apply to image indexing cause it's 1-D
+    # load/store use pointer arithmetic, and the cast does nothing.
     # nor to REG/ALU register picks, which keep their own index dtype
     (
       UPat((Ops.INDEX, Ops.SHRINK), src=(UPat.var("buf"), UPat.var("off")), allow_any_len=True, name="x"),
-      lambda x, buf, off: (
-        x.replace(src=(buf, off.ccast(dtypes.long)) + x.src[2:])
-        if buf.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL) and not is_image_shape(buf._shape)
-        else None
-      ),
-    ),
-    # images need index to be int for nir (coordinates only: the INDEX keeps its access dtype)
-    (
-      UPat.var("buf").index(UPat.var("idx_y"), UPat.var("idx_x"), name="x"),
-      lambda x, buf, idx_y, idx_x: x.replace(src=(buf, idx_y.cast(dtypes.int), idx_x.cast(dtypes.int))),
+      lambda x, buf, off: x.replace(src=(buf, off.ccast(dtypes.long)) + x.src[2:]) if buf.addrspace in (AddrSpace.GLOBAL, AddrSpace.LOCAL) else None,
     ),
   ])
 
@@ -408,76 +399,12 @@ class LVPRenderer(NIRRenderer):
     self.param_sz = functools.reduce(padded_idx, (u.element_size() if u.addrspace is AddrSpace.ALU else 8 for u in uops if u.op is Ops.PARAM), 0)
 
 
-def tovec(b, idx_y, idx_x):
-  return nalu(b, "vec4", idx_x, idx_y, nundef(b, dtypes.int), nundef(b, dtypes.int))
-
-
-def nfloat(dtype):
-  return mesa.nir_type_float16 if dtype == dtypes.half else mesa.nir_type_float32
-
-
-nstore_img = nir_instr(
-  has_def=False,
-  df=lambda img: img,
-  num_components=lambda val: val.num_components,
-  intrins=lambda dtype: {"IMAGE_DIM": mesa.GLSL_SAMPLER_DIM_2D, "ACCESS": mesa.ACCESS_CAN_REORDER, "SRC_TYPE": nfloat(dtype)},
-  srcs=lambda b, img, idx_y, idx_x, val: [nsrc(x) for x in [img, tovec(b, idx_y, idx_x), nundef(b, dtypes.int), val, nimm(b, 0, dtypes.int)]],
-)(lambda b, img, idx_y, idx_x, val, dtype: mesa.nir_intrinsic_instr_create(b.shader, g("nir_intrinsic_image_store")))
-
-_nload_img = nir_instr(
-  intrins=lambda dtype: {"IMAGE_DIM": mesa.GLSL_SAMPLER_DIM_2D, "ACCESS": mesa.ACCESS_CAN_REORDER, "DEST_TYPE": nfloat(dtype)},
-  nc=4,
-  bs=32,
-  num_components=4,
-  srcs=lambda b, img, idx_y, idx_x: [nsrc(x) for x in [img, tovec(b, idx_y, idx_x), nundef(b, dtypes.int), nimm(b, 0, dtypes.int)]],
-)(lambda b, img, idx_y, idx_x, dtype: mesa.nir_intrinsic_instr_create(b.shader, g("nir_intrinsic_image_load")))
-
-
 class IR3Renderer(NIRRenderer):
-  def nload_img(ctx, img, idx_y, idx_x):
-    ctx.texs.add(img)
-    return _nload_img(ctx.b, ctx.r[img], ctx.r[idx_y], ctx.r[idx_x], img.dtype)
-
-  def_rewrite = (
-    PatternMatcher([
-      (
-        UPat(Ops.STORE, src=(UPat.var("img").index(UPat.var("idx_y"), UPat.var("idx_x")), UPat.var("val")), allow_any_len=True),
-        lambda ctx, img, idx_y, idx_x, val: nstore_img(ctx.b, ctx.r[img], ctx.r[idx_y], ctx.r[idx_x], ctx.r[val], val.dtype),
-      ),
-      (
-        UPat(Ops.LOAD, src=(UPat.var("img").index(UPat.var("idx_y"), UPat.var("idx_x")), UPat.var("alt"), UPat.var("gate"))),
-        lambda ctx, img, idx_y, idx_x, alt, gate: if_phi(ctx.b, ctx.r[gate], lambda: ctx.nload_img(img, idx_y, idx_x), lambda: ctx.r[alt]),
-      ),
-      (UPat(Ops.LOAD, src=(UPat.var("img").index(UPat.var("idx_y"), UPat.var("idx_x")),)), nload_img),
-    ])
-    + NIRRenderer.def_rewrite
-  )
-
   _param = LVPRenderer.param
-
-  def _param_img(self, x):
-    self.img_idx += 1
-    return nimm(self.b, self.img_idx - 1, dtypes.int)
-
-  def param(self, b, x, sz):
-    return self._param_img(x) if is_image_shape(x._shape) else self._param(b, x, sz)
 
   def prerender(self, uops: list[UOp]):
     super().prerender(uops)
-    self.texs: set[UOp] = set()
-    self.img_idx = 0
-    self.param_sz = functools.reduce(
-      padded_idx, (u.element_size() if u.addrspace is AddrSpace.ALU else 8 for u in uops if u.op is Ops.PARAM and not is_image_shape(u._shape)), 0
-    )
-
-  def postrender(self, uops: list[UOp]):
-    bufs = [u for u in uops if u.op is Ops.PARAM and u.addrspace is not AddrSpace.ALU]
-    texs, imgs = itertools.count().__next__, itertools.count().__next__
-    for b in filter(lambda b: is_image_shape(b._shape), bufs):
-      nimm_set(self.r[b], texs() if b in self.texs else imgs(), dtypes.int)
-
-    self.b.shader.contents.info.num_ubos = len([u for u in bufs if not is_image_shape(u._shape)])
-    self.b.shader.contents.info.num_images = texs() + imgs()
+    self.param_sz = functools.reduce(padded_idx, (u.element_size() if u.addrspace is AddrSpace.ALU else 8 for u in uops if u.op is Ops.PARAM), 0)
 
   def supported_dtypes(self):
     return {d for d in NIRRenderer.supported_dtypes(self) if d != dtypes.double}

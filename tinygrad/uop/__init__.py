@@ -69,6 +69,8 @@ class Ops(FastEnum):
 
   # tensor core math op, not elementwise
   WMMA = auto()
+  # explicit high-level matrix multiply primitive
+  MATMUL = auto()
 
   # UnaryOps
   CAST = auto()

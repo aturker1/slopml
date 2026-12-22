@@ -1,7 +1,7 @@
 from dataclasses import replace, dataclass, field
 from collections import deque
 import itertools, functools, time, inspect
-from tinygrad.helpers import DISABLE_FAST_IDIV, TRANSCENDENTAL, SPEC, CHECK_OOB, DEBUG, VIZ, IMAGE, NOOPT, EMULATED_DTYPES, USE_TC, SCACHE, BASEDIR
+from tinygrad.helpers import DISABLE_FAST_IDIV, TRANSCENDENTAL, SPEC, CHECK_OOB, DEBUG, VIZ, NOOPT, EMULATED_DTYPES, USE_TC, SCACHE, BASEDIR
 from tinygrad.helpers import ALLOW_TF32, DEFAULT_FLOAT, DEFAULT_INT, TC_SELECT, TC_OPT, TC_MIN_GLOBALS, TracingKey, Context, panic, cpu_profile, prod
 from tinygrad.helpers import all_same, argsort, partition, to_function_name, dedup, all_int, srccache_get, srccache_put, colored
 from tinygrad.helpers import strides_for_shape, SPLIT_REDUCEOP, OPENPILOT_HACKS, FLOAT16, RING, ALL2ALL, ALLREDUCE_CAST, NODE_NDEVS
@@ -29,7 +29,7 @@ from tinygrad.codegen.multi import multi_pm
 from tinygrad.codegen.prepare import pm_mops, expand_bitcast, prepare_rangeify
 from tinygrad.codegen.late.linearizer import add_control_flow, pm_split_ends, linearize
 from tinygrad.codegen.late.regalloc import LinearScanRegallocContext, pm_regalloc_rewrite
-from tinygrad.codegen.late.coalesce import indexing_simplify, memory_coalescing, pm_simplify_add_image
+from tinygrad.codegen.late.coalesce import indexing_simplify, memory_coalescing
 from tinygrad.codegen.rangeify import get_kernel_graph, _stack_select
 from tinygrad.codegen.memory import memory_plan_rewrite
 
@@ -61,7 +61,7 @@ def expand_reduce(r: UOp):
   # permute so new_axes come to front, then reduce
   perm = tuple(new_axes) + tuple(i for i in range(len(r.src[0].shape)) if i not in new_axes)
   out_shape = tuple([1 if i in new_axes else s for i, s in enumerate(r.src[0].shape)])
-  return r.src[0].permute(perm).reduce(*range_srcs, arg=(r.arg[0], len(new_axes))).reshape(out_shape)
+  return r.src[0].permute(perm).reduce(*range_srcs, arg=(r.arg[0], len(new_axes), *r.arg[2:])).reshape(out_shape)
 
 
 def contract_axis(u: UOp, dims: list[int]) -> UOp:
@@ -117,20 +117,7 @@ def broadcast_and_devec_wmma(b: UOp):
   return UOp.stack(*src).reshape(b.shape)
 
 
-pm_wmma_add = PatternMatcher([
-  (UPat(Ops.WMMA, name="wmma") + UPat.var("add"), lambda add, wmma: UOp(wmma.op, src=(wmma.src[0], wmma.src[1], wmma.src[2] + add), arg=wmma.arg)),
-  # push permute/reshape to the other side of the add
-  (
-    UPat(Ops.PERMUTE, src=(UPat(Ops.WMMA, name="wmma"), UPat()), name="permute") + UPat.var("add"),
-    lambda wmma, permute, add: (wmma + add.permute(argsort(permute.marg))).permute(permute.marg),
-  ),
-  (
-    UPat(Ops.PERMUTE, src=(UPat(Ops.RESHAPE, src=(UPat(Ops.WMMA, name="wmma"), UPat()), name="reshape"), UPat()), name="permute") + UPat.var("add"),
-    lambda wmma, reshape, permute, add: (wmma + add.permute(argsort(permute.marg)).reshape(wmma.shape)).reshape(reshape.shape).permute(permute.marg),
-  ),
-])
-
-pm_expand_broadcast = pm_wmma_add + PatternMatcher([
+pm_expand_broadcast = PatternMatcher([
   (UPat(GroupOp.Binary | GroupOp.Ternary | {Ops.STORE}, name="x"), expand_broadcast),
   (UPat(Ops.WMMA, name="b"), broadcast_and_devec_wmma),
 ])
@@ -215,7 +202,7 @@ def fix_group_for_reduce(x: UOp):
 
   # do the final reduce (if/barrier are added in gpudims step)
   # NOTE: we remove all horizontal reduces here, they remain in the first reduce
-  return buf.reduce(*reduce_weak, arg=(x.arg[0], 0))
+  return buf.reduce(*reduce_weak, arg=(x.arg[0], 0, *x.arg[2:]))
 
 
 def merge_reduce_ends(sink: UOp):
@@ -247,7 +234,7 @@ def merge_reduce_ends(sink: UOp):
 
 def lower_reduce(ctx: itertools.count, r: UOp):
   # horizontal: int, how many leading axes of inp are reduced in place, the rest of the reduce is over the ranges in src[1:]
-  inp, (op, horizontal) = r.src[0], r.arg
+  inp, (op, horizontal) = r.src[0], r.arg[:2]
   vals = [inp.index(*idx) for idx in itertools.product(*[range(inp.max_shape[a]) for a in range(horizontal)])] if horizontal else [inp]
   ret = functools.reduce(lambda x, y: x.alu(op, y), vals)
   if len(r.src) == 1:
@@ -261,8 +248,7 @@ def lower_reduce(ctx: itertools.count, r: UOp):
 
 
 pm_reduce_local = (
-  pm_wmma_add
-  + PatternMatcher([
+  PatternMatcher([
     # fix group for reduce
     (UPat(Ops.REDUCE, name="x"), fix_group_for_reduce),
     # remove reduces
@@ -428,9 +414,6 @@ def full_rewrite_to_sink(ast: UOp, ren: Renderer, optimize: bool = True) -> UOp:
 
   # do memory coalescing (late)
   sink = memory_coalescing(sink, ren)
-  # an image is read_only or write_only, so a PARAM that is both loaded and stored stays a buffer
-  loaded, stored = [{u.src[0].buf_uop for u in sink.backward_slice if u.op is op} for op in (Ops.LOAD, Ops.STORE)]
-  sink = graph_rewrite(sink, pm_simplify_add_image, name="add images", ctx=({}, ren, loaded & stored), bottom_up=True)
 
   # extra symbolic before decomp. crashes without this?
   # NOTE: also run indexing_simplify here, while the index is still weakint and (x+y)*c -> x*c+y*c applies
@@ -665,7 +648,6 @@ to_program_config = (
   NOOPT,
   EMULATED_DTYPES,
   USE_TC,
-  IMAGE,
   DISABLE_FAST_IDIV,
   TRANSCENDENTAL,
   ALLOW_TF32,
@@ -794,7 +776,6 @@ schedule_config = (
   SPLIT_REDUCEOP,
   OPENPILOT_HACKS,
   FLOAT16,
-  IMAGE,
   DEFAULT_FLOAT,
   DEFAULT_INT,
   RING,

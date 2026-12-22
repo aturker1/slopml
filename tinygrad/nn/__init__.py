@@ -2,7 +2,7 @@ from __future__ import annotations
 import math
 from tinygrad.tensor import Tensor
 from tinygrad.dtype import dtypes
-from tinygrad.helpers import prod, make_tuple, flatten
+from tinygrad.helpers import make_tuple
 from tinygrad.nn import state, datasets  # noqa: F401
 
 
@@ -58,131 +58,6 @@ class BatchNorm:
 
 
 BatchNorm2d = BatchNorm3d = BatchNorm
-
-
-def Conv1d(in_channels: int, out_channels: int, kernel_size: int, stride=1, padding: int | str = 0, dilation=1, groups=1, bias=True) -> Conv2d:
-  """
-  Applies a 1D convolution over an input signal composed of several input planes.
-
-  See: https://pytorch.org/docs/stable/generated/torch.nn.Conv1d
-
-  ```python exec="true" source="above" session="tensor" result="python"
-  conv = nn.Conv1d(1, 1, 3)
-  t = Tensor.rand(1, 1, 4)
-  print(t.numpy())
-  ```
-  ```python exec="true" source="above" session="tensor" result="python"
-  t = conv(t)
-  print(t.numpy())
-  ```
-  """
-  return Conv2d(in_channels, out_channels, (kernel_size,), stride, padding, dilation, groups, bias)
-
-
-class Conv2d:
-  """
-  Applies a 2D convolution over an input signal composed of several input planes.
-
-  See: https://pytorch.org/docs/stable/generated/torch.nn.Conv2d
-
-  ```python exec="true" source="above" session="tensor" result="python"
-  conv = nn.Conv2d(1, 1, 3)
-  t = Tensor.rand(1, 1, 4, 4)
-  print(t.numpy())
-  ```
-  ```python exec="true" source="above" session="tensor" result="python"
-  t = conv(t)
-  print(t.numpy())
-  ```
-  """
-
-  def __init__(
-    self,
-    in_channels: int,
-    out_channels: int,
-    kernel_size: int | tuple[int, ...],
-    stride=1,
-    padding: int | tuple[int, ...] | str = 0,
-    dilation=1,
-    groups=1,
-    bias=True,
-  ):
-    self.kernel_size = make_tuple(kernel_size, 2)
-    if isinstance(padding, str):
-      if padding.lower() != "same":
-        raise ValueError(f"Invalid padding string {padding!r}, only 'same' is supported")
-      if any(s != 1 for s in make_tuple(stride, 1)):
-        raise ValueError("padding='same' is not supported for strided convolutions")
-      pad = [
-        (d * (k - 1) // 2, d * (k - 1) - d * (k - 1) // 2) for d, k in zip(make_tuple(dilation, len(self.kernel_size))[::-1], self.kernel_size[::-1])
-      ]
-      padding = tuple(flatten(pad))
-    self.stride, self.dilation, self.groups, self.padding = stride, dilation, groups, padding
-    scale = 1 / math.sqrt(in_channels * prod(self.kernel_size))
-    self.weight = Tensor.uniform(out_channels, in_channels // groups, *self.kernel_size, low=-scale, high=scale)
-    self.bias: Tensor | None = Tensor.uniform(out_channels, low=-scale, high=scale) if bias else None
-
-  def __call__(self, x: Tensor) -> Tensor:
-    return x.conv2d(self.weight, self.bias, self.groups, self.stride, self.dilation, self.padding)
-
-
-def ConvTranspose1d(
-  in_channels: int, out_channels: int, kernel_size: int, stride=1, padding=0, output_padding=0, dilation=1, groups=1, bias=True
-) -> ConvTranspose2d:
-  """
-  Applies a 1D transposed convolution operator over an input signal composed of several input planes.
-
-  See: https://pytorch.org/docs/stable/generated/torch.nn.ConvTranspose1d
-
-  ```python exec="true" source="above" session="tensor" result="python"
-  conv = nn.ConvTranspose1d(1, 1, 3)
-  t = Tensor.rand(1, 1, 4)
-  print(t.numpy())
-  ```
-  ```python exec="true" source="above" session="tensor" result="python"
-  t = conv(t)
-  print(t.numpy())
-  ```
-  """
-  return ConvTranspose2d(in_channels, out_channels, (kernel_size,), stride, padding, output_padding, dilation, groups, bias)
-
-
-class ConvTranspose2d(Conv2d):
-  """
-  Applies a 2D transposed convolution operator over an input image.
-
-  See: https://pytorch.org/docs/stable/generated/torch.nn.ConvTranspose2d
-
-  ```python exec="true" source="above" session="tensor" result="python"
-  conv = nn.ConvTranspose2d(1, 1, 3)
-  t = Tensor.rand(1, 1, 4, 4)
-  print(t.numpy())
-  ```
-  ```python exec="true" source="above" session="tensor" result="python"
-  t = conv(t)
-  print(t.numpy())
-  ```
-  """
-
-  def __init__(
-    self,
-    in_channels: int,
-    out_channels: int,
-    kernel_size: int | tuple[int, ...],
-    stride=1,
-    padding=0,
-    output_padding=0,
-    dilation=1,
-    groups=1,
-    bias=True,
-  ):
-    super().__init__(in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias)
-    scale = 1 / math.sqrt(in_channels * prod(self.kernel_size))
-    self.weight = Tensor.uniform(in_channels, out_channels // groups, *self.kernel_size, low=-scale, high=scale)
-    self.output_padding = output_padding
-
-  def __call__(self, x: Tensor) -> Tensor:
-    return x.conv_transpose2d(self.weight, self.bias, self.groups, self.stride, self.dilation, self.padding, self.output_padding)
 
 
 class Linear:

@@ -1,6 +1,8 @@
 import gc, unittest
 from unittest.mock import patch
-from tinygrad import Tensor
+import numpy as np
+from tinygrad import Tensor, dtypes
+from tinygrad.uop import Ops
 from tinygrad.device import Device, Buffer, BufferSpec
 from tinygrad.renderer import CompileError
 from tinygrad.helpers import Context
@@ -11,6 +13,30 @@ if Device.DEFAULT == "METAL":
 
 @unittest.skipIf(Device.DEFAULT != "METAL", "Metal support required")
 class TestMetal(unittest.TestCase):
+  def test_matmul_primitive(self):
+    a = Tensor.ones(4, 8, device="METAL", dtype=dtypes.float32)
+    b = Tensor.ones(8, 2, device="METAL", dtype=dtypes.float32)
+    mm = a @ b
+    self.assertEqual(mm.uop.op, Ops.MATMUL)
+    self.assertEqual((mm.uop.arg.m, mm.uop.arg.n, mm.uop.arg.k), (4, 2, 8))
+    generic = (a * a).sum(-1)
+    self.assertEqual(generic.uop.op, Ops.REDUCE)
+    self.assertEqual(len(generic.uop.arg), 2)
+
+  def test_matmul_mpp(self):
+    rng = np.random.default_rng(0)
+    a_np = rng.integers(-1, 2, size=(128, 128)).astype(np.float32)
+    b_np = rng.integers(-1, 2, size=(128, 128)).astype(np.float32)
+    expected = a_np @ b_np
+    for dt in (dtypes.bfloat16, dtypes.float32):
+      a = Tensor(a_np.copy(), device="METAL", dtype=dt).realize()
+      b = Tensor(b_np.copy(), device="METAL", dtype=dt).realize()
+      out = (a @ b).realize()
+      Device["METAL"].synchronize()
+      got = out.float().numpy() if dt == dtypes.bfloat16 else out.numpy()
+      self.assertEqual(got.shape, (128, 128))
+      np.testing.assert_array_equal(got, expected)
+
   def test_alloc_oom(self):
     device = Device["METAL"]
     with self.assertRaises(MemoryError):

@@ -2,8 +2,9 @@ from typing import Literal, Callable
 import math
 from collections import defaultdict, Counter
 from tinygrad.renderer import tc, Renderer
+from tinygrad.renderer.metal_mpp import MPPCodegen, MPPPlan
 from tinygrad.uop.ops import GroupOp, Ops, UOp, PatternMatcher, UPat, NativeInfo, range_str, axis_letters, promo_dtype
-from tinygrad.helpers import strip_parens, getenv, prod, dedup, Target, IMAGE, FLOAT16, is_image_shape
+from tinygrad.helpers import strip_parens, getenv, prod, dedup, Target, FLOAT16
 from tinygrad.dtype import dtypes, DType, AddrSpace, truncate, to_storage_scalar
 
 base_rewrite = PatternMatcher([
@@ -231,15 +232,12 @@ class CStyleLanguage(Renderer):
   string_rewrite = base_rewrite
 
   def render_kernel(self, function_name: str, kernel: list[str], bufs: list[tuple[str, tuple[UOp, bool]]], uops: list[UOp], prefix=None) -> str:
-    tmp = ""
-    if any(is_image_shape(u._shape) for _, (u, _) in bufs):
-      tmp = "const sampler_t smp = CLK_NORMALIZED_COORDS_FALSE | CLK_ADDRESS_CLAMP | CLK_FILTER_NEAREST;\n"
     buftypes = [
       (
         name,
         ("volatile " if u.arg.volatile else "")
         + (self.var_prefix if u.addrspace == AddrSpace.ALU else "")
-        + self._render_dtype(u.dtype, addrspace=u.addrspace, mutable=mutable, override_ptr=u.addrspace != AddrSpace.ALU, shape=u._shape)
+        + self._render_dtype(u.dtype, addrspace=u.addrspace, mutable=mutable, override_ptr=u.addrspace != AddrSpace.ALU)
         + (self.var_suffix if u.addrspace == AddrSpace.ALU else self.buffer_suffix),
       )
       for name, (u, mutable) in bufs
@@ -251,7 +249,7 @@ class CStyleLanguage(Renderer):
         f"{self.kernel_typedef.format(launch_bounds=launch_bounds)} {function_name}(",
       ]
       + [", ".join([f"{t} {name}" for name, t in buftypes] + self.extra_args)]
-      + [") {\n" + tmp]
+      + [") {\n"]
       + ["\n".join(kernel), "\n}"]
     )
     return prg if prefix is None else "\n".join(prefix) + f"\n{prg}"
@@ -269,9 +267,7 @@ class CStyleLanguage(Renderer):
     suffix = f"[{x.max_numel()}]"
     return f"{prefix}{self._render_dtype(x.dtype)} {self[x]}{suffix};"
 
-  def _render_dtype(self, dtype: DType, sz: int = 1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False, shape=None):
-    if is_image_shape(shape):
-      return f"{'write_only' if mutable else 'read_only'} image2d_t"
+  def _render_dtype(self, dtype: DType, sz: int = 1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False):
     prefix, suffix = "", ""
     if addrspace in (AddrSpace.LOCAL, AddrSpace.GLOBAL):
       if addrspace == AddrSpace.LOCAL and self.smem_prefix_for_cast:
@@ -285,12 +281,12 @@ class CStyleLanguage(Renderer):
     return prefix + self.type_map[dtype] + suffix
 
   def render_type(self, u: UOp):
-    return self._render_dtype(u.dtype, u.max_numel(), u.addrspace, shape=u._shape, override_ptr=u.op is Ops.INDEX and u.addrspace is AddrSpace.REG)
+    return self._render_dtype(u.dtype, u.max_numel(), u.addrspace, override_ptr=u.op is Ops.INDEX and u.addrspace is AddrSpace.REG)
 
   def render_ptr(self, u: UOp):
     # the address of an access, vector-cast if the access reads/writes more lanes than the pointer's scalar type
     if u.max_numel() > 1 or u.dtype != u.src[0].dtype:
-      return f"(({self._render_dtype(u.dtype, u.max_numel(), u.addrspace, override_ptr=True, shape=u._shape)})({self[u]}))"
+      return f"(({self._render_dtype(u.dtype, u.max_numel(), u.addrspace, override_ptr=True)})({self[u]}))"
     else:
       return f"{self[u]}"
 
@@ -523,20 +519,6 @@ class OpenCLRenderer(CStyleLanguage):
           else None
         ),
       ),
-      # load/store image (OpenCL)
-      (UPat.var("buf").index(UPat.var("idx_y"), UPat.var("idx_x")), lambda ctx, buf, idx_y, idx_x: f"IMAGE<{ctx[buf]}, {ctx[idx_y]}, {ctx[idx_x]}>"),
-      (
-        UPat(Ops.LOAD, dtype=dtypes.float, src=(UPat.var("buf").index(UPat.var("idx_y"), UPat.var("idx_x")), UPat.var("var"), UPat.var("gate"))),
-        lambda ctx, buf, idx_y, idx_x, var, gate: f"({ctx[gate]}?read_imagef({ctx[buf]}, smp, (int2)({ctx[idx_x]},{ctx[idx_y]})):{ctx[var]})",
-      ),
-      (
-        UPat(Ops.LOAD, dtype=dtypes.float, src=(UPat.var("buf").index(UPat.var("idx_y"), UPat.var("idx_x")),)),
-        lambda ctx, buf, idx_y, idx_x: f"read_imagef({ctx[buf]}, smp, (int2)({ctx[idx_x]},{ctx[idx_y]}))",
-      ),
-      (
-        UPat(Ops.STORE, src=(UPat.var("buf").index(UPat.var("idx_y"), UPat.var("idx_x")), UPat.var("var", dtypes.float))),
-        lambda ctx, buf, idx_y, idx_x, var: f"write_imagef({ctx[buf]}, (int2)({ctx[idx_x]},{ctx[idx_y]}), {ctx[var]});",
-      ),
     ])
     + base_rewrite
   )
@@ -561,7 +543,10 @@ class MetalRenderer(CStyleLanguage):
     super().__init__(target)
     from tinygrad.runtime.ops_metal import MetalCompiler
 
-    self.compiler, self.tensor_cores = MetalCompiler(), tc.metal if target.arch.startswith("Apple") and int(target.arch[5:]) >= 7 else []
+    self.compiler = MetalCompiler()
+    self.tensor_cores = (tc.metal_mpp if target.arch.startswith("Apple") and int(target.arch[5:]) >= 10 else []) + (
+      tc.metal if target.arch.startswith("Apple") and int(target.arch[5:]) >= 7 else []
+    )
 
   # language options
   kernel_typedef = "kernel void"
@@ -605,17 +590,36 @@ class MetalRenderer(CStyleLanguage):
     + base_rewrite
   )
 
+  def _render_dtype(self, dtype, sz=1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False):
+    if sz > 4 and addrspace in (AddrSpace.ALU, AddrSpace.REG) and not override_ptr:
+      return f"metal::vec<{self.render_dtype(dtype)}, {sz}>"
+    return super()._render_dtype(dtype, sz, addrspace, mutable, override_ptr)
+
   def render_kernel(self, function_name, kernel, bufs, uops, prefix=None):
     prefix = ["#include <metal_stdlib>", "using namespace metal;"]
-    for name, _, dtype_in, dtype_out, _ in wmma_args(uops):
-      dstr_out, dstr_in = self._render_dtype(dtype_out, 2, AddrSpace.REG), self._render_dtype(dtype_in, 2, AddrSpace.REG)
-      prefix.append(
-        f"""{dstr_out} __{name}({dstr_in} a, {dstr_in} b, {dstr_out} c){{
+    wmma = wmma_args(uops)
+    mpp = [
+      (
+        entry,
+        next((tc for tc in self.tensor_cores if tc.metal_mpp and tc.dims == entry[1] and tc.dtype_in == entry[2] and tc.dtype_out == entry[3]), None),
+      )
+      for entry in wmma
+    ]
+    if any(tc is not None for _, tc in mpp):
+      prefix.insert(1, "#include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>")
+    for (name, dims, dtype_in, dtype_out, _), tcore in mpp:
+      if tcore is not None:
+        plan = MPPPlan.from_tensor_core(name, tcore)
+        prefix.append(MPPCodegen(plan, lambda dt: self.render_dtype(dt), lambda dt, n: self._render_dtype(dt, n, AddrSpace.REG)).emit())
+      else:
+        dstr_out, dstr_in = self._render_dtype(dtype_out, 2, AddrSpace.REG), self._render_dtype(dtype_in, 2, AddrSpace.REG)
+        prefix.append(
+          f"""{dstr_out} __{name}({dstr_in} a, {dstr_in} b, {dstr_out} c){{
   simdgroup_{self.render_dtype(dtype_in)}8x8 mat_a, mat_b; simdgroup_{self.render_dtype(dtype_out)}8x8 mat_c;
   mat_a.thread_elements()[0] = a[0]; mat_b.thread_elements()[0] = b[0]; mat_c.thread_elements()[0] = c[0];
   mat_a.thread_elements()[1] = a[1]; mat_b.thread_elements()[1] = b[1]; mat_c.thread_elements()[1] = c[1];
   simdgroup_multiply_accumulate(mat_c, mat_a, mat_b, mat_c);\n  return {dstr_out}(mat_c.thread_elements()[0], mat_c.thread_elements()[1]);\n}}"""
-      )
+        )
     return super().render_kernel(function_name, kernel, bufs, uops, prefix)
 
   def supported_dtypes(self):
@@ -963,12 +967,12 @@ class QCOMCLRenderer(OpenCLRenderer):
   # QCOM compiler is flaky with half
   def supported_dtypes(self):
     unsupported = {*dtypes.fp8s, dtypes.bfloat16, dtypes.double, dtypes.long, dtypes.ulong}
-    if not (IMAGE and FLOAT16):
+    if not FLOAT16:
       unsupported.add(dtypes.half)
     return Renderer.supported_dtypes(self) - unsupported
 
   # QCOM's load vectorizer emits invalid IR for vectorized bool loads ("Range types must match load type"), type bool buffers as uchar
-  def _render_dtype(self, dtype: DType, sz: int = 1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False, shape=None):
+  def _render_dtype(self, dtype: DType, sz: int = 1, addrspace=AddrSpace.ALU, mutable=True, override_ptr=False):
     if dtype == dtypes.bool and addrspace == AddrSpace.GLOBAL:
       dtype = dtypes.uint8
-    return super()._render_dtype(dtype, sz, addrspace, mutable, override_ptr, shape)
+    return super()._render_dtype(dtype, sz, addrspace, mutable, override_ptr)

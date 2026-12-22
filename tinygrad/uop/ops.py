@@ -9,7 +9,7 @@ from tinygrad.dtype import PyConst, InvalidType, bitcast
 from tinygrad.helpers import ContextVar, all_int, prod, getenv, all_same, Context, partition, temp, unwrap, T, argfix, flatten
 from tinygrad.helpers import PROFILE, dedup, cdiv, cmod, floordiv, floormod, diskcache_put, to_function_name, cpu_profile, TracingKey
 from tinygrad.helpers import VIZ, SPEC, CAPTURE_PROCESS_REPLAY, DISALLOW_BROADCAST, get_shape, fully_flatten, to_tuple
-from tinygrad.helpers import colored, ansilen, printable, Target, is_image_shape, strides_for_shape, is_disk_device, canonicalize_device
+from tinygrad.helpers import colored, ansilen, printable, Target, strides_for_shape, is_disk_device, canonicalize_device
 
 if TYPE_CHECKING:
   from tinygrad.device import Buffer, BufferSpec, MultiBuffer
@@ -45,8 +45,6 @@ class ParamArg:
   addrspace: AddrSpace = AddrSpace.GLOBAL
   device: str | tuple[str, ...] | None = None
   volatile: bool = False
-  # (h, w) if this is an image2d buffer, then the size CONST is h*w*4
-  image: tuple[int, int] | None = None
   # the device Buffer for a realized BUFFER. the UOp is the owner of the Buffer: they live and die together (1:1)
   buffer: Buffer | MultiBuffer | None = None
   bind_on_realize: bool = False
@@ -62,7 +60,6 @@ class ParamArg:
       ("addrspace", AddrSpace.GLOBAL),
       ("device", None),
       ("volatile", False),
-      ("image", None),
       ("bind_on_realize", False),
       ("val", None),
       ("spec", None),
@@ -71,6 +68,16 @@ class ParamArg:
     if self.buffer is not None:
       args.append(f"buffer=UOp.new_buffer({self.device!r}, {self.buffer.nbytes // self.dtype.itemsize}, {self.dtype!r}, {self.slot}).buffer")
     return f"ParamArg({', '.join(args)})"
+
+
+@dataclass(frozen=True)
+class MatmulInfo:
+  m: sint | None
+  n: sint | None
+  k: sint | None
+  out_shape: tuple[sint, ...]
+  dtype_arg: DType | None
+  out_dtype: DType
 
 
 @dataclass(frozen=True)
@@ -244,11 +251,7 @@ def dtype_from_uop(op: Ops, src: tuple[UOp, ...], arg: Any) -> DType:
     case Ops.NATIVE:
       return src[0].dtype if src else dtypes.void
     case Ops.INDEX:
-      # an image access is always float, no matter the storage dtype
-      # TODO: should there be a CAST so src[0].dtype just work?
-      if (b := src[0]).op is Ops.PARAM and is_image_shape(b.shape):
-        return dtypes.float
-      return b.dtype
+      return src[0].dtype
     case Ops.CMPLT | Ops.CMPNE | Ops.CMPEQ:
       return dtypes.bool
     case Ops.SIN | Ops.LOG2 | Ops.EXP2 | Ops.SQRT | Ops.RECIP:
@@ -264,6 +267,9 @@ def dtype_from_uop(op: Ops, src: tuple[UOp, ...], arg: Any) -> DType:
     case Ops.WMMA:
       # WMMA output dtype is the accumulator dtype (src[2])
       return src[2].dtype
+    case Ops.MATMUL:
+      assert isinstance(arg, MatmulInfo), f"MATMUL arg must be MatmulInfo, got {arg}"
+      return arg.out_dtype
     case Ops.GETADDR:
       return dtypes.uint64
     case Ops.THREEFRY:
@@ -518,8 +524,6 @@ class UOp(Mixin, metaclass=UOpMetaClass):
         return (len(self.arg),)
       case Ops.BUFFER | Ops.ALLOC | Ops.EXTERN | Ops.PARAM | Ops.REFPARAM:
         assert len(self.src[0].as_shape) <= 1
-        if (img := self.arg.image) is not None:
-          return (img[0], img[1], 4)
         return self.src[0].as_shape
       case Ops.PYLITERAL:
         return None
@@ -530,6 +534,10 @@ class UOp(Mixin, metaclass=UOpMetaClass):
       case Ops.WMMA:
         wmma_b = _broadcast_shape(self.src[0].shape[:-1], self.src[1].shape[:-1], self.src[2].shape[:-1])
         return wmma_b + (self.src[2].shape[-1],)
+
+      case Ops.MATMUL:
+        assert isinstance(self.arg, MatmulInfo), f"MATMUL arg must be MatmulInfo, got {self.arg}"
+        return self.arg.out_shape
 
       # passthrough ops
       case Ops.MSTACK | Ops.MSELECT | Ops.AFTER | Ops.LOAD | Ops.COPY | Ops.ALLREDUCE | Ops.STORE | Ops.END | Ops.CALL:
@@ -874,6 +882,10 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   def wmma(a: UOp, b: UOp, acc: UOp, dims: tuple[int, int, int], threads: int, tc_upcast_axes=None):
     # dtype_in is stored in the arg (not derived from src[0].dtype) because bitcast rewrites change src dtypes
     return UOp(Ops.WMMA, src=(a, b, acc), arg=(dims, a.dtype, threads, tc_upcast_axes))
+
+  @staticmethod
+  def matmul(a: UOp, b: UOp, info: MatmulInfo):
+    return UOp(Ops.MATMUL, src=(a, b), arg=info)
 
   def _rop(self, op: Ops, axis: tuple[int, ...]):
     # NOTE: we don't allow reduce on 1s axis
@@ -1226,7 +1238,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
       return self.src[0].addrspace
     if self.op in GroupOp.Movement:
       return self.src[0].addrspace
-    if self.op in {Ops.STACK, Ops.WMMA} or self.op in GroupOp.Elementwise:
+    if self.op in {Ops.STACK, Ops.WMMA, Ops.MATMUL} or self.op in GroupOp.Elementwise:
       ad = [x.addrspace for x in self.src if x.addrspace is not None]
       if not len(ad) or not all_same(ad):
         return None
@@ -1805,7 +1817,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
 
   @functools.cached_property
   def kernel_params(self) -> tuple[UOp, ...]:
-    # the kernel's params in slot order. the LINEAR keeps two IMAGE params of one slot in order, isel and packing replace PARAMs
+    # the kernel's params in slot order. the LINEAR keeps params in order, isel and packing replace PARAMs
     params = [u for u in self.src[1].src if u in self.arg.params]
     params += [p for p in self.arg.params if p.arg.slot not in {u.arg.slot for u in params}]
     return tuple(sorted(params, key=lambda p: p.arg.slot))
