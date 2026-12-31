@@ -3,14 +3,18 @@ from dataclasses import replace
 from typing import cast
 from tinygrad.helpers import OSX, mv_address, flatten, to_tuple, unwrap, ceildiv
 from tinygrad.device import BufferStorage, MMIOInterface, Compiled, Allocator, Buffer, BufferSpec, Device, host_of
-from tinygrad.device import is_iface_usb
 from tinygrad.dtype import dtypes
 from tinygrad.uop.ops import Ops, UOp, UPat, PatternMatcher, uopfunc
 from tinygrad.codegen.hcq2 import ccall, patch, poll, copy_bytes
 
+import fcntl
+
 with contextlib.suppress(ImportError):
-  import fcntl, _posixshmem
-  from tinygrad.runtime.autogen import io_uring, libc
+  import _posixshmem
+
+if not OSX:
+  with contextlib.suppress(ImportError):
+    from tinygrad.runtime.autogen import io_uring, libc
 
 
 class DiskDevice(Compiled):
@@ -154,14 +158,7 @@ def disk_read(file: UOp, srcs: UOp, counts: UOp, fd: UOp, rings: UOp, sqes: UOp)
 
 def is_disk_read(c: UOp) -> bool:
   dev, src = [to_tuple(b.device)[0] for b in c.src[1:3]] if c.op is Ops.CALL and c.body.op is Ops.STORE else ("", "")
-  return (
-    src.startswith("DISK:")
-    and not src.startswith("DISK:shm:")
-    and not dev.startswith("NULL")
-    and bool(uring())
-    and bool(Device.target_for(dev).get("copy", 1))
-    and not is_iface_usb(dev)
-  )
+  return src.startswith("DISK:") and not src.startswith("DISK:shm:") and bool(uring()) and bool(Device.target_for(dev).get("copy", 1))
 
 
 def disk_copy_rewriter(s: UOp) -> UOp | None:
@@ -210,7 +207,7 @@ def shared(fd: int, at: int, n: int) -> Buffer:  # n bytes of memory the kernel 
 
 
 @functools.cache
-def uring() -> tuple[int, io_uring.struct_io_uring_params, Buffer, Buffer] | None:  # fd, offsets, the rings (heads, tails, cqes), the sqes
+def uring() -> tuple[int, object, Buffer, Buffer] | None:  # fd, offsets, the rings (heads, tails, cqes), the sqes
   if sys.platform != "linux" or hasattr(sys, "getandroidapilevel"):
     return None
   p = io_uring.struct_io_uring_params(flags=io_uring.IORING_SETUP_NO_SQARRAY)

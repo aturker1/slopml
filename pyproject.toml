@@ -1,7 +1,7 @@
 [project]
 name = "tinygrad"
 version = "0.14.0"
-description = "You like pytorch? You like micrograd? You love tinygrad! <3"
+description = "Forward-only tensor compute and kernel generation for CUDA"
 authors = [{ name = "George Hotz" }]
 
 classifiers = ["Programming Language :: Python :: 3"]
@@ -25,6 +25,7 @@ packages = [
   'tinygrad.codegen.late',
   'tinygrad.engine',
   'tinygrad.mixin',
+  'tinygrad.models',
   'tinygrad.nn',
   'tinygrad.renderer',
   'tinygrad.runtime',
@@ -38,6 +39,7 @@ tinygrad = ["py.typed"]
 
 
 [project.optional-dependencies]
+muse = ["numpy", "tokenizers", "jinja2", "fastapi", "pydantic", "uvicorn"]
 # arm = ["unicorn"]
 # triton = ["triton-nightly>=2.1.0.dev20231014192330"]
 linting = [
@@ -92,11 +94,6 @@ docs = [
   "markdown-exec[ansi]",
   "black",
   "numpy",
-]
-mesa = ["tinymesa==25.2.7.2"]
-autogen = [
-  "pyyaml",
-  "mako",
 ]
 
 

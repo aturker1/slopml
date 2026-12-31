@@ -1,8 +1,7 @@
 from __future__ import annotations
 from typing import Callable, Generator, cast
-import subprocess, pathlib, struct
 from dataclasses import dataclass, replace
-from tinygrad.helpers import prod, Target, EMULATED_DTYPES, CCACHE, getenv, diskcache_get, diskcache_put, unwrap, round_up
+from tinygrad.helpers import prod, Target, EMULATED_DTYPES, CCACHE, getenv, diskcache_get, diskcache_put, round_up
 from tinygrad.uop.ops import Ops, UOp, sint, ssimplify, smin, GroupOp, PatternMatcher
 from tinygrad.dtype import AddrSpace, DType, dtypes
 from tinygrad.renderer.tc import TensorCore
@@ -29,16 +28,6 @@ class Compiler:
 
   def disassemble(self, lib: bytes):
     pass
-
-  def server(self, cmd: str, arch: str, *args) -> subprocess.Popen:
-    argv = f"{cmd} {pathlib.Path(__file__).parent.parent}/runtime/support/compileserver.py {type(self).__module__}:{type(self).__name__} {arch}"
-    return subprocess.Popen(argv.split() + [str(a) for a in args], stdout=subprocess.PIPE, stdin=subprocess.PIPE, bufsize=0)
-
-  def compile_server(self, src: str, proc: subprocess.Popen) -> bytes:
-    unwrap(proc.stdin).write(struct.pack("I", len(src.encode())) + src.encode())
-    if lib := unwrap(proc.stdout).read(struct.unpack("I", unwrap(proc.stdout).read(4))[0]):
-      return lib
-    raise CompileError("Compilation Error")
 
 
 @dataclass
@@ -158,9 +147,6 @@ class Renderer:
 
   def render(self, uops: list[UOp]) -> str:
     raise NotImplementedError("needs a renderer")
-
-  def asm(self, prg: UOp, lin: UOp) -> bytes:
-    raise NotImplementedError("needs an assembler")
 
   def supported_dtypes(self) -> set[DType]:
     # double can't be bitcast to anything without long support

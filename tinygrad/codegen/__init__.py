@@ -12,7 +12,6 @@ from tinygrad.uop.weak import pm_lower_weak, pm_commit_weak, pm_cast_const
 from tinygrad.uop.uir import render_uir
 from tinygrad.uop.spec import type_verify, spec_tensor, spec_program
 from tinygrad.renderer import Renderer, Estimates, TinyELF, with_storage
-from tinygrad.renderer.x86 import ISARenderer
 from tinygrad.dtype import dtypes, AddrSpace
 
 # import all pattern matchers here
@@ -28,7 +27,6 @@ from tinygrad.codegen.simplify import pm_simplify_ranges, pm_flatten_range, pm_s
 from tinygrad.codegen.multi import multi_pm
 from tinygrad.codegen.prepare import pm_mops, expand_bitcast, prepare_rangeify
 from tinygrad.codegen.late.linearizer import add_control_flow, pm_split_ends, linearize
-from tinygrad.codegen.late.regalloc import LinearScanRegallocContext, pm_regalloc_rewrite
 from tinygrad.codegen.late.coalesce import indexing_simplify, memory_coalescing
 from tinygrad.codegen.rangeify import get_kernel_graph, _stack_select
 from tinygrad.codegen.memory import memory_plan_rewrite
@@ -569,26 +567,7 @@ def do_linearize(ctx: Renderer, prg: UOp, sink: UOp) -> UOp:
   if DEBUG >= 3 and sink.arg.applied_opts:
     print(f"{sink.arg.function_name:<25} opts: {sink.arg.applied_opts}")
   lst = linearize_cleanups(linearize(sink))
-  prg = prg.replace(src=(lst[-1],))
-  # isa renderers need to allocate registers
-  if isinstance(ctx, ISARenderer):
-    lin_ctx = ctx.linear_ctx_type(ctx, lst)
-    lst = line_rewrite(lst, ctx.pre_regalloc_matcher, lin_ctx)
-    regalloc_ctx = LinearScanRegallocContext(lin_ctx, lst, ctx)
-    lst = line_rewrite(lst, pm_regalloc_rewrite, regalloc_ctx)
-    lst = lin_ctx.insert_linearized(lst)
-    lst = line_rewrite(lst, ctx.post_regalloc_matcher, lin_ctx)
-  return prg.replace(src=prg.src + (UOp(Ops.LINEAR, src=tuple(lst)),))
-
-
-def do_assemble(ctx: Renderer, prg: UOp, lin: UOp) -> UOp | None:
-  if getattr(type(ctx), "asm") is Renderer.asm:
-    return None
-  src = lin.render_uir()
-  if DEBUG >= 4:
-    print(src)
-  binary = ctx.asm(prg, lin)
-  return prg.replace(src=prg.src[:2] + (UOp(Ops.SOURCE, arg=src), UOp(Ops.BINARY, arg=binary)))
+  return prg.replace(src=(lst[-1], UOp(Ops.LINEAR, src=tuple(lst))))
 
 
 def do_render(ctx: Renderer, prg: UOp, lin: UOp) -> UOp:
@@ -607,7 +586,6 @@ def do_compile(ctx: Renderer, prg: UOp, source: UOp) -> UOp | None:
 
 pm_to_program = PatternMatcher([
   (UPat(Ops.PROGRAM, src=(UPat(Ops.SINK, name="sink"),), name="prg"), do_linearize),
-  (UPat(Ops.PROGRAM, src=(UPat(), UPat(Ops.LINEAR, src=UPat(Ops.NATIVE).call(allow_any_len=True), name="lin")), name="prg"), do_assemble),
   (UPat(Ops.PROGRAM, src=(UPat(), UPat(Ops.LINEAR, name="lin")), name="prg"), do_render),
   (UPat(Ops.PROGRAM, src=(UPat(), UPat(Ops.LINEAR), UPat(Ops.SOURCE, name="source")), name="prg"), do_compile),
 ])
@@ -641,11 +619,6 @@ def do_to_program(ast: UOp, renderer: Renderer) -> UOp:
       full_sink = full_sink.replace(arg=replace(full_sink.arg, estimates=Estimates.from_uops(tuple(linearize(full_sink)), ignore_indexing=True)))
     if renderer.packed_args and full_sink.arg.kernel:
       full_sink = pack_args(full_sink, prog_info.params)
-    # instruction selection
-    if isinstance(renderer, ISARenderer):
-      slots = itertools.count(min([0] + [u.arg.slot for u in full_sink.toposort() if u.op is Ops.BUFFER]) - 1, -1)
-      full_sink = graph_rewrite(full_sink, renderer.pre_isel_matcher, ctx=slots, name="pre instruction selection", bottom_up=True)
-      full_sink = graph_rewrite(full_sink, renderer.isel_matcher, name="instruction selection", bottom_up=True)
     prg = UOp(Ops.PROGRAM, src=(full_sink,), arg=prog_info)
   else:
     raise RuntimeError(f"can't call to_program on {ast.op}")

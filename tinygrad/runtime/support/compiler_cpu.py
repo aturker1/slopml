@@ -1,11 +1,10 @@
-import subprocess, tempfile, pathlib
-from tinygrad.renderer import Compiler, CompileError
-from tinygrad.helpers import getenv, capstone_flatdump, cpu_objdump
-from tinygrad.runtime.autogen import tcc
+import subprocess
+from tinygrad.renderer import Compiler
+from tinygrad.helpers import getenv, cpu_objdump
 
 
 class ClangCompiler(Compiler):
-  def __init__(self, arch: list[str], cachekey="compile_clang_obj"):
+  def __init__(self, arch: list[str]):
     assert len(arch) >= 2, f"invalid arch string: {','.join(arch)!r}, expected '<arch>,<cpu>,[<feats>]' (eg. 'x86_64,znver2')"
     self.arch, cpu, *feats = arch
     match self.arch:
@@ -19,10 +18,9 @@ class ClangCompiler(Compiler):
         self.args = ["-march=" + "_".join(["rv64g" if cpu == "native" else cpu] + feats)]
       case _:
         raise RuntimeError(f"unsupported arch: {self.arch!r}")
-    super().__init__(f"{cachekey}_{'_'.join(arch)}")
+    super().__init__(f"compile_clang_obj_{'_'.join(arch)}")
 
   def compile(self, src: str) -> bytes:
-    """Compile C source to ELF object file (before linking)."""
     # -fno-math-errno is required for __builtin_sqrt to become an instruction instead of a function call
     return subprocess.check_output(
       [
@@ -47,28 +45,3 @@ class ClangCompiler(Compiler):
 
   def disassemble(self, lib: bytes):
     cpu_objdump(lib)
-
-
-class TCCCompiler(ClangCompiler):
-  def __init__(self, arch: list[str], cachekey: str):
-    tcc.tcc_delete(tcc.tcc_new())
-    super().__init__(arch, cachekey)
-
-  def compile(self, src: str) -> bytes:
-    with tempfile.NamedTemporaryFile() as f:
-      tcc.tcc_set_output_type(s := tcc.tcc_new(), tcc.TCC_OUTPUT_OBJ)
-      err = tcc.tcc_compile_string(s, src.encode()) or tcc.tcc_output_file(s, f.name.encode())
-      if tcc.tcc_delete(s) or err:
-        raise CompileError("tcc")
-      return pathlib.Path(f.name).read_bytes()
-
-
-class X86Compiler(Compiler):
-  def __init__(self):
-    super().__init__(None)
-
-  def compile(self, src: str) -> bytes:
-    return bytes.fromhex(src)
-
-  def disassemble(self, lib: bytes):
-    return capstone_flatdump(lib, "x86_64")

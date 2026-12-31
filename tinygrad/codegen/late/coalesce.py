@@ -58,13 +58,7 @@ def memory_coalescing(sink: UOp, ctx: Renderer) -> UOp:
   for (op, buf, _, _, ld_arg, _), offsets in memory.items():
     # allowed lengths (copied in)
     lengths = []
-    must_divide = True
-    if ctx.target.device == "DSP":
-      lengths = [128, 64, 32, 16, 8, 4]
-      must_divide = False
-    elif ctx.target.device == "METAL" and buf.dtype == dtypes.int8:
-      lengths = [4, 2]
-    elif buf.dtype in (dtypes.float, dtypes.half, dtypes.int, dtypes.uint, *dtypes.fp8s) and ctx.supports_float4:
+    if buf.dtype in (dtypes.float, dtypes.half, dtypes.int, dtypes.uint, *dtypes.fp8s) and ctx.supports_float4:
       # TODO: a better way to get this than ctx
       lengths = [8, 4, 2] if buf.dtype == dtypes.half and getenv("ALLOW_HALF8") else [4, 2]
     lengths.append(1)  # worst case, it's not folded
@@ -74,7 +68,7 @@ def memory_coalescing(sink: UOp, ctx: Renderer) -> UOp:
       while len(full_grp):
         # the group starts at its first access's index, valid included
         offset = full_grp[0][0].src[0].src[1]
-        length = [l for l in lengths if l <= len(full_grp) and (not must_divide or offset.get_idx().divides(l) is not None)][0]
+        length = next(l for l in lengths if l <= len(full_grp) and offset.get_idx().divides(l) is not None)
         grp, full_grp = full_grp[:length], full_grp[length:]
         assert op is not Ops.STORE or all(len(g) == 1 for g in grp), "attempting multiple stores"
         if length == 1:

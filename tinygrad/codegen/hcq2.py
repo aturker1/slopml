@@ -2,8 +2,8 @@ from typing import Any, Sequence
 import itertools, ctypes, struct, time
 from dataclasses import replace, dataclass
 from collections import defaultdict, Counter
-from tinygrad.helpers import dedup, unwrap, to_tuple, partition, to_name, VIZ, ALL2ALL, PROFILE, colored, size_to_str, prod
-from tinygrad.device import Device, BufferSpec, Compiled, HCQ_DEVS, HOST_DEVS, UVM_DEVS, ProfileProgramEvent, is_iface_usb, host_of, last_host
+from tinygrad.helpers import dedup, unwrap, to_tuple, partition, to_name, VIZ, PROFILE, colored, size_to_str, prod
+from tinygrad.device import Device, BufferSpec, Compiled, HCQ_DEVS, HOST_DEVS, ProfileProgramEvent, host_of, last_host
 from tinygrad.uop.ops import Ops, UOp, UPat, PatternMatcher, KernelInfo, graph_rewrite, uopfunc, sym_infer
 from tinygrad.uop.ops import pm_renumber_slots, AxisType
 from tinygrad.dtype import dtypes, AddrSpace, truncate
@@ -36,8 +36,6 @@ def get_call_outs_ins(call: UOp) -> tuple[tuple[int, ...], tuple[int, ...]]:
     return tuple(ast.arg.outs), tuple(ast.arg.ins)
   if ast.op is Ops.STORE:
     return (0,), (1,)
-  if ast.op is Ops.NATIVE and ast.arg.code == "encdec":
-    return (0,), tuple(range(1, len(get_call_arg_uops(call))))
   return (), ()
 
 
@@ -53,8 +51,6 @@ def get_call_name(call: UOp, var_vals: dict[str, int] | None = None) -> str:
     return ast.src[0].arg.name
   if ast.op is Ops.STORE:
     return colored(f"copy {_uop_sz_to_str(args[0]):>10}, {_dev_str(args[0]):>7s} <- {_dev_str(args[1]):7s}", "yellow")
-  if ast.op is Ops.NATIVE and ast.arg.code == "encdec":
-    return colored(f"enc/dec {_uop_sz_to_str(args[0])}", "yellow")
   raise NotImplementedError("get_call_name is not implemented")
 
 
@@ -64,7 +60,7 @@ def estimate_uop(call: UOp) -> Estimates:
     return call.arg.hcq.estimates
   if (ast := call.body).op is Ops.PROGRAM and (est := ast.src[0].arg.estimates):
     return Estimates(*map(call.bind_symbols, (est.ops, est.lds, est.mem)))
-  if ast.op is Ops.STORE or (ast.op is Ops.NATIVE and ast.arg.code == "encdec"):
+  if ast.op is Ops.STORE:
     return Estimates(lds=(nbytes := prod(call.src[1].shape) * call.src[1].dtype.itemsize), mem=nbytes)
   return Estimates()
 
@@ -72,12 +68,12 @@ def estimate_uop(call: UOp) -> Estimates:
 def get_enqueue_dev(call: UOp) -> str | None:
   if call.op is not Ops.CALL or call.arg.hcq is not None:
     return None
-  if call.body.op not in (Ops.PROGRAM, Ops.STORE) and not (call.body.op is Ops.NATIVE and call.body.arg.code == "encdec"):
+  if call.body.op not in (Ops.PROGRAM, Ops.STORE):
     return None
-  if call.body.op is Ops.STORE and (d := Device.canonicalize(to_tuple(call.device)[0])).split(":")[0] in HCQ_DEVS - UVM_DEVS:
+  if call.body.op is Ops.STORE and (d := Device.canonicalize(to_tuple(call.device)[0])).split(":")[0] in HCQ_DEVS:
     return d
   dev = Device.canonicalize(to_tuple(get_call_arg_uops(call)[0].device)[0])
-  return None if dev.split(":")[0] not in HCQ_DEVS or (call.body.op is Ops.STORE and dev.split(":")[0] in UVM_DEVS) else dev
+  return dev if dev.split(":")[0] in HCQ_DEVS else None
 
 
 def unwrap_lane(v: UOp) -> tuple[UOp, int | None, int]:  # look through views and a lane select to (base, lane, byte offset)
@@ -249,43 +245,21 @@ def unwrap_call(call: UOp) -> UOp | None:
 pm_unwrap_multi = PatternMatcher([(UPat(Ops.CALL, name="call"), unwrap_call)])
 
 
-def split_rdma(dst: UOp, src: UOp) -> UOp | None:
-  devs = [to_tuple(b.device)[0] for b in (dst, src)]
-  if host_of(devs[0]) == host_of(devs[1]):
-    return None  # not 2 nodes
-
-  if not all(Device.target_for(d).interface.endswith("PCI") for d in devs):
-    return None
-  from tinygrad.runtime.ops_rdma import rdma_nic_for, rdma_copy
-
-  if None in (nics := [rdma_nic_for(Device[d], Device[min(devs)]) for d in devs]):
-    return None
-  pair = (min(devs), max(devs))
-  return UOp(Ops.LINEAR, src=(rdma_copy(src, unwrap(nics[1]), pair, False), rdma_copy(dst, unwrap(nics[0]), pair, True)))
-
-
 def stage_copy(call: UOp, dst: UOp, src: UOp) -> UOp | None:
   devs = [Device.canonicalize(to_tuple(b.device)[0]) for b in (dst, src)]
-  if any(d.startswith("RDMA") for d in devs):
-    return None  # over the nic
   if not (device := get_enqueue_dev(call)):
     return None
 
   from tinygrad.runtime.ops_disk import is_disk_read
 
-  host, peer, iface = host_of(device), devs[device == devs[0]], (t := Device.target_for(device)).interface or t.device
-  reach = (
-    {"PYTHON", "NPY", "DISK"} if iface.endswith("USB") else {iface, "PYTHON"} | ({"DISK"} if is_disk_read(call) else set())
-  )  # ops_disk stages it
-  if (
-    t.device != host and peer not in (device, host) and (host_of(peer) != host or ((o := Device.target_for(peer)).interface or o.device) not in reach)
-  ):
+  host, peer = host_of(device), devs[device == devs[0]]
+  if peer != host and peer.split(":")[0] not in HCQ_DEVS and not is_disk_read(call):
     stage = UOp.alloc(src.max_shape, src.dtype, device=host)
     return UOp(Ops.LINEAR, src=(stage.store_call(src), dst.store_call(stage)))
 
   for d in devs:
     Device.get_class(d)
-  if (ret := Compiled.pm_prep.rewrite(call)) is not None or t.get("copy", 1):
+  if (ret := Compiled.pm_prep.rewrite(call)) is not None or Device.target_for(device).get("copy", 1):
     return ret
   # A kernel runs on its first buffer's device. For a push, slot 0 must be the source, not the destination.
   push = device != devs[0]
@@ -297,7 +271,6 @@ def stage_copy(call: UOp, dst: UOp, src: UOp) -> UOp | None:
 
 
 pm_insert_copy_staging = PatternMatcher([
-  (UPat(Ops.CALL, src=(UPat(Ops.STORE), UPat(name="dst"), UPat(name="src")), allow_any_len=True), split_rdma),
   (UPat(Ops.CALL, src=(UPat(Ops.STORE), UPat(name="dst"), UPat(name="src")), name="call", allow_any_len=True), stage_copy),
 ])
 
@@ -339,18 +312,8 @@ def enqueue_batch(batch: list[tuple[UOp, str, str]]) -> UOp:  # (call, device, q
 
 
 def enqueue(l: UOp) -> UOp:  # the calls of a batch run without the host: a LINEAR of them stands where they were
-  copies = [c for c in l.src if c.op is Ops.CALL and c.body.op is Ops.STORE]
-  ring = sorted({Device.canonicalize(d) for c in copies for b in get_call_arg_uops(c) for d in to_tuple(b.device) if d.split(":")[0] in HCQ_DEVS})
-  # TODO: handle max queue amt better
-  num_copy = max(1, min(len(ring), 8 if {d.split(":")[0] for d in ring} == {"AMD"} else 1) if ALL2ALL >= 1 else 1)
-  copy_of = {(dst, src): (i - j - 1) % len(ring) % num_copy for i, dst in enumerate(ring) for j, src in enumerate(ring)}
-
   def queue_for(c: UOp) -> str:
-    if c.body.op is Ops.PROGRAM:
-      return "COMPUTE:0"
-    if c.body.op is Ops.NATIVE:
-      return "ENCDEC:0"
-    return f"COPY:{copy_of.get((Device.canonicalize(to_tuple(c.src[1].device)[0]), Device.canonicalize(to_tuple(c.src[2].device)[0])), 0)}"
+    return "COMPUTE:0" if c.body.op is Ops.PROGRAM else "COPY:0"
 
   srcs: list[UOp] = []
   for host, grp in itertools.groupby(((c, get_enqueue_dev(c)) for c in l.src), key=lambda e: e[1] and last_host(e[1])):
@@ -358,8 +321,7 @@ def enqueue(l: UOp) -> UOp:  # the calls of a batch run without the host: a LINE
       srcs += [c for c, _ in grp]
     else:
       run = [(c, unwrap(d)) for c, d in grp]
-      groups = {d: (host_of(d), d if is_iface_usb(d) else (t := Device.target_for(d)).interface or t.device) for d in dedup(d for _, d in run)}
-      srcs.append(UOp(Ops.LINEAR, src=tuple(enqueue_batch([(c, d, queue_for(c)) for c, d in run if groups[d] == g]) for g in dedup(groups.values()))))
+      srcs.append(UOp(Ops.LINEAR, src=(enqueue_batch([(c, d, queue_for(c)) for c, d in run]),)))
   return l.replace(src=tuple(srcs))
 
 
@@ -371,10 +333,8 @@ def merge_batch(batch: UOp, profile: bool) -> UOp:
   calls, queue_of = [s.body.src[0] for s in subs], [(s.src[1].device, s.src[1].arg.name) for s in subs]
   deps = [[tag_of[d] for d in s.src[1:]] if s.op is Ops.AFTER else [] for s in batch.src]
 
-  # the other devices whose memory a call touches: a usb gpu can't reach host memory
-  reach = {dev: HCQ_DEVS if is_iface_usb(dev) else HCQ_DEVS | HOST_DEVS for dev, _ in dedup(queue_of)}
   arg_devs = [{Device.canonicalize(x) for b in get_call_arg_uops(c) for x in to_tuple(b.device)} for c in calls]
-  touched = [{x for x in xs if x.split(":")[0] in reach[dev]} - {dev} for xs, (dev, _) in zip(arg_devs, queue_of)]
+  touched = [{x for x in xs if x.split(":")[0] in HCQ_DEVS | HOST_DEVS} - {dev} for xs, (dev, _) in zip(arg_devs, queue_of)]
 
   # queues and devices in first-use order, a call's own device then the peers it touches: a peer may have no queue of its own
   tags = {q: [tag for tag, x in enumerate(queue_of) if x == q] for q in dedup(queue_of)}
@@ -407,11 +367,6 @@ def merge_batch(batch: UOp, profile: bool) -> UOp:
 
   # another queue: wait for its latest dep
   call_waits = [{queue_of[t]: t for t in sorted(deps[tag]) if queue_of[t] != q} for tag, q in enumerate(queue_of)]
-
-  # NV waits break QMD chaining, so a call on an NV compute queue that waits also waits for the previous launch there
-  # TODO: can we handle that better for nv?
-  prev = {tag: p for q, ts in tags.items() if q[0].split(":")[0] == "NV" and q[1].startswith("COMPUTE") for p, tag in itertools.pairwise(ts)}
-  call_waits = [on | {queue_of[tag]: prev[tag]} if on and tag in prev else on for tag, on in enumerate(call_waits)]
 
   # a device's closer advances its timeline, after the last call of every other queue that touches its memory
   users = {dev: sorted(q for q, ps in peers.items() if dev == q[0] or dev in ps) for dev in queues}

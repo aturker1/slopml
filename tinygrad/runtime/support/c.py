@@ -5,9 +5,9 @@ from typing import TYPE_CHECKING, get_args, Generic, ParamSpec, TypeVar
 
 
 def _do_ioctl(__idir, __base, __nr, __struct, __fd, *args, __payload=None, **kwargs):
-  import tinygrad.runtime.support.system as system, fcntl
+  import fcntl
 
-  ioctl = __fd.ioctl if isinstance(__fd, system.FileIOInterface) else functools.partial(fcntl.ioctl, __fd)
+  ioctl = functools.partial(fcntl.ioctl, __fd)
   if __struct is None:
     return ioctl((__base << 8) | __nr, __payload or (args[0] if args else 0))
   if rc := ioctl((__idir << 30) | (ctypes.sizeof(out := (__payload or __struct(*args, **kwargs))) << 16) | (__base << 8) | __nr, out):

@@ -1043,7 +1043,7 @@ class UOp(Mixin, metaclass=UOpMetaClass):
     return isinstance(self.device, str) and is_disk_device(self.device)
 
   def on_creation_device(self: UOp):
-    return isinstance(self.device, str) and self.device.startswith(("DISK", "NPY", "PYTHON"))
+    return isinstance(self.device, str) and self.device.startswith(("DISK", "NPY"))
 
   def needs_storage(self: UOp) -> bool:
     return not self.is_virtual and (self.storage_base.op is Ops.ALLOC or not self.has_buffer_identity())
@@ -1167,19 +1167,17 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   @staticmethod
   def _frompy(x: list | tuple | bytes, dtype: DType) -> UOp:
     if isinstance(x, bytes):
-      ret, data = UOp.new_buffer("PYTHON", len(x) // dtype.itemsize, dtype), x
+      ret, data = UOp.new_buffer("NPY", len(x) // dtype.itemsize, dtype), x
     else:
-      # bfloat16 and fp8 have no struct format, so pack a float32 buffer and cast
+      # The caller casts on the target device because host storage cannot run kernels.
       bdtype = dtypes.float32 if dtype in [dtypes.bfloat16, *dtypes.fp8s] else dtype
       assert bdtype.fmt is not None, f"{bdtype=} has None fmt"
-      ret = UOp.new_buffer("PYTHON", prod(shape := get_shape(x)), bdtype).reshape(shape)
+      ret = UOp.new_buffer("NPY", prod(shape := get_shape(x)), bdtype).reshape(shape)
       data = struct.pack(f"{prod(shape)}{bdtype.fmt}", *[truncate[bdtype](bdtype.const(xi)) for xi in fully_flatten(x)])
     if not data:
       ret.buffer.allocate(memoryview(bytearray()))
     else:
       (buf := ret.buffer.ensure_allocated()).allocator._copyin(buf._buf, memoryview(data))
-    if ret.dtype != dtype:
-      ret = ret.cast(dtype)
     return ret
 
   def clone(self, device=None) -> UOp:
@@ -1261,14 +1259,6 @@ class UOp(Mixin, metaclass=UOpMetaClass):
   def contiguous_view(self) -> tuple[UOp, int] | None:
     from tinygrad.codegen.prepare import pm_mops
     from tinygrad.uop.symbolic import symbolic
-
-    # WEBGPU and CL do not support views.
-    # WEBGPU requires that minUniformBufferOffsetAlignment be at least 32 bytes: https://gpuweb.github.io/gpuweb/#adapter-capability-guarantees
-    # CL 1.1 provides the clCreateSubBuffer API, but at the time of writing, relevant CL runtimes (rusticl, adreno, nvidia, amd) do not provide
-    # reasonable values for CL_DEVICE_MEM_BASE_ADDR_ALIGN. cl_ext_buffer_device_address could potentially help, but this extension is not provided
-    # by relevant CL runtimes at time of writing.
-    if (dev := self.device) is not None and any(d.startswith(("WEBGPU", "CL")) for d in to_tuple(dev)):
-      return None
 
     rng = UOp.range(self.numel(), 0)
     out = graph_rewrite(self.flatten().index(rng), pm_mops + symbolic, name="contiguous_view_offset")

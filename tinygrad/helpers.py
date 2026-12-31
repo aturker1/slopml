@@ -110,7 +110,7 @@ def to_tuple(x: T | tuple[T, ...]) -> tuple[T, ...]:
 
 
 def is_disk_device(device: str | tuple[str, ...]) -> bool:
-  return any(d.split(":", 1)[0].upper() in ("DISK", "NVME") for d in to_tuple(device))
+  return any(d.split(":", 1)[0].upper() == "DISK" for d in to_tuple(device))
 
 
 @functools.cache

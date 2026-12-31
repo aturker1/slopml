@@ -2,11 +2,11 @@ from __future__ import annotations
 from dataclasses import dataclass, replace, field
 from collections import defaultdict
 from typing import Any, Callable, Generic, TypeVar, Iterator, Generator, Self
-import importlib, inspect, functools, itertools, pathlib, os, contextlib, atexit, pickle, decimal, mmap, time, statistics
+import importlib, inspect, functools, itertools, os, contextlib, atexit, pickle, decimal, mmap, time, statistics
 from tinygrad.helpers import mv_address, LRU, getenv, DEBUG, GlobalCounters, PROFILE, temp, colored
 from tinygrad.helpers import Context, ALLOW_DEVICE_USAGE, MAX_BUFFER_SIZE, cpu_events, ProfileEvent, ProfilePointEvent, suppress_finalizing
-from tinygrad.helpers import select_by_name, select_first_inited, DEV, TracingKey, size_to_str, pluralize, unwrap, round_up, is_numpy_ndarray
-from tinygrad.helpers import cpu_profile, perf_counter_us, is_disk_device, canonicalize_device_name, Target, to_tuple
+from tinygrad.helpers import select_by_name, select_first_inited, DEV, TracingKey, size_to_str, pluralize, unwrap, is_numpy_ndarray
+from tinygrad.helpers import cpu_profile, perf_counter_us, is_disk_device, canonicalize_device_name, Target
 from tinygrad.dtype import dtypes
 from tinygrad.runtime.support.memory import MMIOInterface
 from tinygrad.renderer import Renderer, Compiler, TinyELF
@@ -14,15 +14,13 @@ from tinygrad.uop.ops import PatternMatcher
 
 # **************** Device ****************
 
-ALL_DEVICES = ["METAL", "AMD", "NV", "QCOM", "CUDA", "HIP", "CL", "CPU", "DSP", "WEBGPU"]
-HCQ_DEVS = frozenset(("AMD", "NV", "QCOM", "CUDA", "HIP", "NULL", "METAL", "CL"))
-HOST_DEVS = frozenset(("CPU", "PYTHON"))
-UVM_DEVS = frozenset(("QCOM", "METAL", "CL"))  # cl uses host memcpys
+ALL_DEVICES = ("CUDA",)
+HCQ_DEVS = frozenset(ALL_DEVICES)
+HOST_DEVS = frozenset(("CPU",))
 
 
 class _Device:
   def __init__(self) -> None:
-    self._devices = [x.stem[len("ops_") :].upper() for x in (pathlib.Path(__file__).parent / "runtime").iterdir() if x.stem.startswith("ops_")]
     self._opened_devices: dict[str, Compiled] = {}
 
   # NOTE: you can't cache canonicalize in case Device.DEFAULT changes
@@ -31,7 +29,7 @@ class _Device:
 
   def __getitem__(self, ix: str) -> Compiled:
     ix = self.canonicalize(ix)
-    assert ALLOW_DEVICE_USAGE or ix.split(":")[0] in ["DISK", "NPY", "PYTHON"], f"usage of device {ix} disallowed"
+    assert ALLOW_DEVICE_USAGE or ix.split(":")[0] in ("DISK", "NPY"), f"usage of device {ix} disallowed"
     return self.__get_canonicalized_item(ix)
 
   @functools.cache  # this class is a singleton, pylint: disable=method-cache-max-size-none
@@ -73,23 +71,13 @@ class _Device:
 
   @property
   def DEFAULT(self) -> str:
-    return DEV.device or self._select_device
+    if DEV.device and DEV.device != "CUDA":
+      raise RuntimeError(f"{DEV.device} is not a supported compute backend; use DEV=CUDA")
+    return "CUDA"
 
   @DEFAULT.setter
   def DEFAULT(self, v):
     raise AttributeError(f'setting Device.DEFAULT is deprecated, use "with Context(DEV={v!r})" or "DEV.value = {v!r}"')
-
-  @functools.cached_property
-  def _select_device(self) -> str:
-    assert (dev := next((d for d in self._devices if d not in ["DISK", "NPY"] and getenv(d) == 1), None)) is None, (
-      f"{dev}=1 is deprecated, use DEV={dev} instead"
-    )
-    try:
-      device = next(self.get_available_devices())
-      os.environ["DEV"] = device  # we set this in environment for spawned children
-      return device
-    except StopIteration as exc:
-      raise RuntimeError("no usable devices") from exc
 
 
 Device: _Device = _Device()
@@ -97,18 +85,11 @@ atexit.register(lambda: [Device[dn].finalize() for dn in tuple(Device._opened_de
 
 
 def host_of(dev: str = "") -> str:
-  local = next((t.device for t in DEV.value if t.device in HOST_DEVS), "CPU")
-  if (base := dev.split(":")[0]) not in HCQ_DEVS - {"NULL"}:
-    return "NULL" if base == "NULL" else local
-  return (Device.target_for(dev) if ALLOW_DEVICE_USAGE or Device.canonicalize(dev) in Device._opened_devices else DEV.target(base)).get("host", local)
+  return "CPU"
 
 
 def last_host(dev: str) -> str:
   return dev if (host := host_of(dev)) == dev else last_host(host)
-
-
-def is_iface_usb(dev: str | tuple[str, ...]) -> bool:
-  return Device.target_for(Device.canonicalize(to_tuple(dev)[0])).interface.endswith("USB")
 
 
 # **************** Profile ****************
@@ -213,7 +194,7 @@ class Buffer:
         if (host := self.get_storage().host) is not None:
           host[:] = memoryview(initial_value).cast("B")
         else:
-          self.copy_from(Buffer("PYTHON", self.nbytes, initial_value=initial_value))
+          self.copy_from(Buffer("NPY", self.nbytes, initial_value=initial_value))
         if isinstance(initial_value, pickle.PickleBuffer):
           initial_value.release()
     else:
@@ -457,19 +438,12 @@ class HostAllocator(Allocator):
   def _alloc(self, size: int, options: BufferSpec) -> BufferStorage:
     if options.external_ptr is not None:
       view, meta = self._view(options.external_ptr, size), None
-    elif (remote := getattr(self.dev, "remote", None)) is not None:
-      view, meta = remote.alloc_sysmem(round_up(size, mmap.PAGESIZE))
     else:
       view = self._view(mv_address(meta := mmap.mmap(-1, size, access=mmap.ACCESS_WRITE)), size)
     return BufferStorage(view.addr, meta, view)
 
-  def _free(self, storage: BufferStorage, options: BufferSpec):
-    if (remote := getattr(self.dev, "remote", None)) is not None:
-      self.dev.synchronize()
-      remote.free_sysmem(storage.host)
-
   def _view(self, addr: int, size: int) -> MMIOInterface:
-    return remote.cpu_view(addr, size) if (remote := getattr(self.dev, "remote", None)) is not None else MMIOInterface(addr, size, fmt="B")
+    return MMIOInterface(addr, size, fmt="B")
 
   def _copyin(self, dest: int, src: memoryview):
     self.dev.synchronize()
@@ -482,9 +456,6 @@ class HostAllocator(Allocator):
       dest[:] = self._view(src, dest.nbytes)[:]
 
   def _map(self, buf: Buffer) -> BufferStorage:
-    theirs, mine = getattr(buf.host, "dev", None), getattr(self.dev, "remote", None)
-    if getattr(theirs, "host", None) != getattr(mine, "host", None):
-      raise RuntimeError(f"host memory is not on the node of {self.dev.device}")
     return BufferStorage(buf.host.addr)
 
   def _offset(self, buf: int, size: int, offset: int) -> int:

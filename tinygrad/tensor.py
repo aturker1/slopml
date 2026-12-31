@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 from tinygrad.dtype import DType, DTypeLike, dtypes, ConstType, least_upper_dtype, to_dtype, _from_np_dtype, _to_np_dtype, PyConst, AddrSpace
 from tinygrad.helpers import all_int, getenv, fetch, PROFILE, TracingKey, is_numpy_ndarray, prod, canonicalize_device_name, VALIDATE_WITH_CPU
 from tinygrad.helpers import Context, cpu_profile, disable_gc, VIZ, CAPTURING, is_disk_device, canonicalize_device
-from tinygrad.uop.ops import UOp, Ops, Variable, ConstLike, PatternMatcher, UPat, GroupOp, graph_rewrite, rewrite_group, pm_drop_after
+from tinygrad.uop.ops import UOp, Ops, ConstLike, PatternMatcher, UPat, GroupOp, graph_rewrite, rewrite_group, pm_drop_after
 from tinygrad.uop.ops import KernelInfo, AxisType
 from tinygrad.mixin import Mixin
 from tinygrad.codegen import create_linear, contiguous_mops_to_view
@@ -358,7 +358,7 @@ class Tensor(Mixin):
 
     # TODO: this is a hack for writing to DISK. remove with working assign
     if is_disk:
-      (b := self._buffer()).copy_from(Buffer("PYTHON", b.nbytes, opaque=x._data()))
+      (b := self._buffer()).copy_from(Buffer("NPY", b.nbytes, opaque=x._data()))
       return self
     if isinstance(self.device, str) or x.uop.on_disk():
       x = Tensor(x.uop, device=self.device)
@@ -662,21 +662,6 @@ class Tensor(Mixin):
 
   def __eq__(self, x) -> Tensor:
     return self.eq(x)  # type: ignore[override]
-
-  # ***** encoding/decoding ops *****
-
-  def decode_hevc_frame(self, frame_pos: Variable, shape: tuple[int, ...], state: Tensor, ref_frames: list[Tensor] | None = None) -> Tensor:
-    """
-    Creates a Tensor by decoding an HEVC frame chunk.
-
-    You must provide the output shape of the decoded data (`shape`), the HEVC context (`vstate`), and, if required by the chunk,
-    the reference frames (`ref_frames`).
-    """
-    ref_frames = [x.contiguous() for x in ref_frames or []]
-    assert frame_pos.is_bound_var, "frame_pos must be a bound Variable"
-    srcs = (out := Tensor.empty(*shape, device=self.device, dtype=self.dtype), self.contiguous(), state.contiguous(), *ref_frames)
-    fn = UOp.native("encdec", frame_pos.unbound().after(*[UOp.const(s) for s in shape]))
-    return Tensor(out.uop.after(fn.call(*[s.uop for s in srcs], frame_pos)))
 
 
 P = ParamSpec("P")

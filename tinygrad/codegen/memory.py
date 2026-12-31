@@ -15,8 +15,7 @@ def _collect_bufs(u: UOp) -> list[UOp]:
 
 # only unbound storage is planned, anything else is held by someone outside the linear
 def _can_plan(b: UOp) -> bool:
-  # CL and WEBGPU do not support views, see explanation in contiguous_view_offset
-  return b.op is Ops.ALLOC and b.device is not None and all(not d.startswith(("DISK", "NVME", "CL", "WEBGPU")) for d in to_tuple(b.device))
+  return b.op is Ops.ALLOC and b.device is not None and all(not d.startswith("DISK") for d in to_tuple(b.device))
 
 
 LaneKey = tuple[str, int]

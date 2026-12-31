@@ -5,7 +5,7 @@ from tinygrad.uop.ops import AxisType, rewrite_group, SENTINEL, StageOpts
 from tinygrad.uop.symbolic import symbolic, invalid_pat
 from tinygrad.uop.spec import type_verify, spec_kernel_graph
 from tinygrad.codegen.simplify import pm_reduce_simplify
-from tinygrad.helpers import dedup, VIZ, SPEC, MAX_KERNEL_BUFFERS, to_tuple
+from tinygrad.helpers import dedup, VIZ, SPEC, MAX_KERNEL_BUFFERS
 from tinygrad.codegen.prepare import pm_views
 from tinygrad.codegen.indexing import apply_movement_op
 
@@ -129,10 +129,6 @@ def split_graph(src: UOp, device=None) -> UOp:
   return st.index(*src_ranges)
 
 
-def buffer_limit(d: str | tuple[str, ...] | None) -> int:
-  return MAX_KERNEL_BUFFERS.value or {"WEBGPU": 8}.get(str(to_tuple(d)[0]).split(":")[0], 0)
-
-
 def count_srcs(ctx, op, src):
   buffers, reduce = [], False
   for s in src:
@@ -147,7 +143,7 @@ def count_buffers(ctx, x: UOp):
   buffers, reduce = count_srcs(ctx, x.op, (prev_src := x.src_without_body))
   if x.op is Ops.STAGE and x.arg is not None and (len(buffers) > 3 or reduce):
     x = x.replace(arg=replace(x.arg, removable=False))
-  if x.op in GroupOp.Elementwise | {Ops.STACK} and len(buffers) >= buffer_limit(x.device) > 0:
+  if x.op in GroupOp.Elementwise | {Ops.STACK} and len(buffers) >= MAX_KERNEL_BUFFERS.value > 0:
     x = x.replace(src=tuple(split_graph(s) if s.op in GroupOp.Elementwise | {Ops.STACK} and not s.is_virtual else s for s in x.src))
     buffers, reduce = count_srcs(ctx, x.op, tuple(ss if ss is sp else ss.buf_uop for ss, sp in zip(x.src, prev_src)))
   ctx[x] = (buffers, reduce)

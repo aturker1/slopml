@@ -127,8 +127,7 @@ class Scheduler:
         if is_reduce:
           check(amt <= 32, "don't unroll more than 32")
         else:
-          check(self.ren.target.device == "DSP" or amt <= 16, "don't upcast more than 16")
-      # prevents METAL compiler hangs
+          check(amt <= 16, "don't upcast more than 16")
       if self.reduceop is not None and ((new_type is AxisType.LOCAL and is_reduce) or self.group_for_reduces):
         upcast_local_sz = prod([
           self.full_shape[a] for a in self.axes_of(AxisType.UPCAST, reduce=False) + self.axes_of(AxisType.WARP, AxisType.LOCAL)
@@ -210,7 +209,7 @@ class Scheduler:
       mul = reduceop.src[0] if reduceop.src[0].op is not Ops.CAST else reduceop.src[0].src[0]
       in0, in1 = mul.src
       for tc in self.ren.tensor_cores if tc_select == -1 else [self.ren.tensor_cores[tc_select]]:
-        if self.ren.target.device in ("CUDA", "NV") and tc.dtype_in == dtypes.float and not ALLOW_TF32:
+        if self.ren.target.device == "CUDA" and tc.dtype_in == dtypes.float and not ALLOW_TF32:
           continue
         if tc.dtype_in == in0.dtype and tc.dtype_in == in1.dtype and tc.dtype_out == reduceop.dtype:
           # tensor cores have three ranges. X, Y, and REDUCE
